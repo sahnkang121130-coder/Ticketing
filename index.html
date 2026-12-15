@@ -1,0 +1,2150 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2027 fromis_9 FANMEETING - 티켓링크 실전 티켓팅 연습기</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+  <style>
+    body {
+      font-family: 'Noto Sans KR', 'Inter', sans-serif;
+      background-color: #f4f5f7;
+      color: #202020;
+      user-select: none;
+    }
+    .font-mono-clock {
+      font-family: 'Inter', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    /* 티켓링크 고유 브랜드 컬러 (#FA2828) */
+    .tl-red { background-color: #FA2828; }
+    .tl-red:hover { background-color: #e01f1f; }
+    .tl-red-text { color: #FA2828; }
+    .tl-border-red { border-color: #FA2828; }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-6px); }
+      40%, 80% { transform: translateX(6px); }
+    }
+    .animate-shake {
+      animation: shake 0.35s ease-in-out;
+    }
+
+    /* 포도알 좌석 버튼 */
+    .seat-dot {
+      transition: transform 0.08s ease, background-color 0.08s ease;
+    }
+    .seat-dot:hover:not(:disabled) {
+      transform: scale(1.26);
+      z-index: 15;
+      box-shadow: 0 0 0 2px #111827;
+    }
+    .seat-dot.selected {
+      background-color: #FA2828 !important;
+      box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #FA2828;
+      transform: scale(1.25);
+      z-index: 20;
+    }
+
+    /* 시야제한석 빗금 패턴 */
+    .hatched-vip {
+      background: repeating-linear-gradient(
+        -45deg,
+        #7dd3fc,
+        #7dd3fc 4px,
+        #e0f2fe 4px,
+        #e0f2fe 8px
+      );
+    }
+
+    /* 미니맵 구역 블록 호버 */
+    .minimap-section {
+      cursor: pointer;
+      transition: filter 0.12s ease;
+    }
+    .minimap-section:hover {
+      filter: brightness(1.1);
+      stroke: #FA2828;
+      stroke-width: 2.5px;
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ==================== 상단 서버 시계 & 닉네임/랭킹 헤더 ==================== -->
+  <header class="bg-[#18191B] text-white border-b border-gray-800 sticky top-0 z-40 shadow">
+    <div class="max-w-[1380px] mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <a href="#" id="brand-home-reset" class="flex items-center gap-1.5">
+          <span class="text-xl font-black tracking-tighter text-white">ticket<span class="text-[#FA2828]">link</span></span>
+          <span class="text-[10px] font-extrabold bg-gray-800 text-gray-300 border border-gray-700 px-1.5 py-0.5 rounded">실전연습</span>
+        </a>
+        <div class="h-4 w-[1px] bg-gray-700 hidden sm:block"></div>
+        <span class="text-xs text-gray-300 font-semibold hidden md:inline">2027 fromis_9 FANMEETING · 경희대학교 평화의전당</span>
+      </div>
+
+      <!-- 실시간 네이비즘 스타일 서버 시계 (매 분 정각 00.000초) -->
+      <div class="flex items-center gap-3 bg-[#0F1012] border border-gray-700 px-3.5 py-1 rounded-lg">
+        <div>
+          <div class="text-[10px] text-gray-400 leading-none">티켓링크 표준 서버시각</div>
+          <div id="live-clock" class="font-mono-clock text-lg md:text-xl font-black text-emerald-400 tracking-wider leading-tight">
+            00:00:00.000
+          </div>
+        </div>
+        <div class="h-7 w-[1px] bg-gray-700"></div>
+        <div>
+          <div class="text-[10px] text-gray-400 leading-none">다음 정각 오픈</div>
+          <div class="flex items-center gap-1.5">
+            <span id="target-minute-label" class="font-mono-clock text-sm font-bold text-amber-300">--:--:00</span>
+            <span id="countdown-badge" class="text-[11px] font-bold px-1.5 py-0.5 rounded bg-gray-800 text-gray-300">대기중</span>
+          </div>
+        </div>
+        <button id="btn-sound-toggle" type="button" title="효과음 켜기/끄기" class="p-1.5 rounded bg-gray-800 hover:bg-gray-700 text-gray-200 text-xs transition">
+          🔊
+        </button>
+      </div>
+
+      <!-- 닉네임 및 온라인 랭킹 버튼 -->
+      <div class="flex items-center gap-2">
+        <div class="flex items-center bg-[#25272B] border border-gray-600 rounded-lg px-2.5 py-1">
+          <span class="text-xs text-gray-400 mr-1.5">닉네임</span>
+          <input
+            id="input-nickname"
+            type="text"
+            maxlength="14"
+            placeholder="온라인 랭킹용 입력"
+            class="bg-transparent text-xs text-white placeholder-gray-500 focus:outline-none w-32 font-semibold"
+          />
+          <button id="btn-save-nick" type="button" class="text-[11px] bg-gray-700 hover:bg-gray-600 text-gray-100 px-2 py-0.5 rounded ml-1 transition">
+            저장
+          </button>
+        </div>
+        <button id="btn-open-ranking" type="button" class="bg-amber-400 hover:bg-amber-300 text-gray-950 font-extrabold text-xs px-3 py-2 rounded-lg shadow flex items-center gap-1 transition">
+          <span>🏆 기록 & 온라인 랭킹</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== 상단 연습 모드 & 난이도 선택 바 ==================== -->
+  <div class="bg-white border-b border-gray-200 shadow-xs">
+    <div class="max-w-[1380px] mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span class="text-xs font-extrabold text-gray-500 mr-1">훈련 선택:</span>
+        <button type="button" data-mode="full" class="mode-btn px-3 py-1.5 rounded-lg text-xs font-extrabold border transition bg-[#FA2828] text-white border-[#FA2828] shadow-xs">
+          🔥 실전 풀코스 (정각오픈→완료)
+        </button>
+        <button type="button" data-mode="btnOnly" class="mode-btn px-3 py-1.5 rounded-lg text-xs font-bold border transition bg-white text-gray-700 border-gray-300 hover:bg-gray-50">
+          👆 ① 예매버튼 누르기 (반응속도)
+        </button>
+        <button type="button" data-mode="captchaOnly" class="mode-btn px-3 py-1.5 rounded-lg text-xs font-bold border transition bg-white text-gray-700 border-gray-300 hover:bg-gray-50">
+          ⌨️ ② 보안문자 누르기 (5연속)
+        </button>
+        <button type="button" data-mode="seatOnly" class="mode-btn px-3 py-1.5 rounded-lg text-xs font-bold border transition bg-white text-gray-700 border-gray-300 hover:bg-gray-50">
+          🍇 ③ 포도알 누르기 (좌석집중)
+        </button>
+        <button type="button" data-mode="cancel" class="mode-btn px-3 py-1.5 rounded-lg text-xs font-bold border transition bg-white text-gray-700 border-gray-300 hover:bg-gray-50">
+          🔄 취켓팅 (새로고침)
+        </button>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span class="text-xs font-extrabold text-gray-500">경쟁 난이도:</span>
+        <div class="inline-flex rounded-lg bg-gray-100 p-0.5 border border-gray-200">
+          <button type="button" data-diff="easy" class="diff-btn px-2.5 py-1 rounded-md text-xs font-bold text-gray-600 transition">
+            초보
+          </button>
+          <button type="button" data-diff="normal" class="diff-btn px-2.5 py-1 rounded-md text-xs font-bold bg-white text-gray-900 shadow-xs transition">
+            실전
+          </button>
+          <button type="button" data-diff="hell" class="diff-btn px-2.5 py-1 rounded-md text-xs font-bold text-gray-600 transition">
+            지옥(1열컷)
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 메인 컨텐츠 영역 ==================== -->
+  <main class="flex-1 max-w-[1380px] w-full mx-auto px-4 py-6">
+
+    <!-- ==================== [화면 1] 티켓링크 공식 공연 상세페이지 UI ==================== -->
+    <div id="view-detail-page" class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+      <div class="px-6 py-3 border-b border-gray-100 text-xs text-gray-500 flex items-center gap-2 bg-gray-50/60">
+        <span>홈</span>
+        <span>&gt;</span>
+        <span>콘서트</span>
+        <span>&gt;</span>
+        <span class="font-bold text-gray-800">팬클럽/팬미팅</span>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12">
+        <!-- 좌측: 포스터 및 상세 스펙 (8칸) -->
+        <div class="lg:col-span-8 p-6 md:p-8 border-b lg:border-b-0 lg:border-r border-gray-200">
+          <div class="mb-5">
+            <div class="flex items-center gap-2 mb-2">
+              <span class="bg-[#FA2828] text-white text-[11px] font-extrabold px-2 py-0.5 rounded-xs">단독판매</span>
+              <span class="border border-gray-300 text-gray-600 text-[11px] font-bold px-2 py-0.5 rounded-xs">지정석</span>
+              <span class="border border-sky-300 bg-sky-50 text-sky-800 text-[11px] font-bold px-2 py-0.5 rounded-xs">팬클럽 선예매 / 일반예매</span>
+            </div>
+            <h1 class="text-2xl md:text-[26px] font-black text-gray-900 tracking-tight">
+              2027 fromis_9 FANMEETING
+            </h1>
+            <p class="text-xs text-gray-500 mt-1">2027.01.23(토) 18:00 ~ 2027.01.24(일) 16:00 | 경희대학교 평화의전당</p>
+          </div>
+
+          <div class="flex flex-col md:flex-row gap-7">
+            <div class="w-full md:w-64 shrink-0">
+              <div class="rounded-lg overflow-hidden border border-gray-200 shadow-md bg-gradient-to-b from-sky-200 via-blue-100 to-rose-100 aspect-[3/4] p-5 flex flex-col justify-between relative">
+                <div class="flex justify-between items-center">
+                  <span class="text-[10px] font-black tracking-widest text-sky-900 bg-white/80 px-2 py-0.5 rounded-full">OFFICIAL</span>
+                  <span class="text-xs font-extrabold text-sky-900">2027</span>
+                </div>
+                <div class="text-center my-auto">
+                  <p class="text-[11px] font-bold tracking-[0.22em] text-sky-800">2027 FANMEETING</p>
+                  <h2 class="text-3xl font-black text-gray-900 mt-1 tracking-tight">fromis_9</h2>
+                  <div class="w-8 h-0.5 bg-sky-700 mx-auto my-3"></div>
+                  <p class="text-xs font-extrabold text-gray-800">2027. 01. 23 (SAT) 18:00</p>
+                  <p class="text-xs font-extrabold text-gray-800 mt-0.5">2027. 01. 24 (SUN) 16:00</p>
+                  <p class="text-[11px] font-semibold text-gray-600 mt-2">경희대학교 평화의전당</p>
+                </div>
+                <div class="text-center border-t border-sky-900/10 pt-2">
+                  <span class="text-[10px] font-black text-gray-700 tracking-wider">TICKETLINK</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex-1 flex flex-col justify-between">
+              <dl class="grid grid-cols-12 gap-y-3 text-[13px] border-t border-gray-200 pt-4">
+                <dt class="col-span-3 text-gray-500 font-medium">등급</dt>
+                <dd class="col-span-9 text-gray-800 font-medium">만 7세 이상 관람가</dd>
+
+                <dt class="col-span-3 text-gray-500 font-medium">관람시간</dt>
+                <dd class="col-span-9 text-gray-800 font-medium">총 120분 (인터미션 없음)</dd>
+
+                <dt class="col-span-3 text-gray-500 font-medium">출연</dt>
+                <dd class="col-span-9 text-gray-800 font-bold">프로미스나인 (fromis_9)</dd>
+
+                <dt class="col-span-3 text-gray-500 font-medium">가격</dt>
+                <dd class="col-span-9 space-y-1.5 text-xs bg-gray-50 p-3 rounded-lg border border-gray-100">
+                  <div class="flex justify-between">
+                    <span class="flex items-center gap-1.5 font-bold text-gray-800"><span class="w-2.5 h-2.5 rounded-xs bg-[#7dd3fc] border border-sky-400"></span>VIP석 (1F)</span>
+                    <span class="font-extrabold text-gray-900">15,400원</span>
+                  </div>
+                  <div class="flex justify-between">
+                    <span class="flex items-center gap-1.5 font-bold text-gray-800"><span class="w-2.5 h-2.5 rounded-xs bg-[#1e293b]"></span>R석 (2F)</span>
+                    <span class="font-extrabold text-gray-900">121,000원</span>
+                  </div>
+                  <div class="flex justify-between">
+                    <span class="flex items-center gap-1.5 font-bold text-gray-800"><span class="w-2.5 h-2.5 rounded-xs bg-[#047857]"></span>S석 (3F)</span>
+                    <span class="font-extrabold text-gray-900">110,000원</span>
+                  </div>
+                  <div class="flex justify-between">
+                    <span class="flex items-center gap-1.5 font-bold text-gray-800"><span class="w-2.5 h-2.5 rounded-xs hatched-vip border border-sky-400"></span>시야제한석 (1F)</span>
+                    <span class="font-extrabold text-gray-900">88,000원</span>
+                  </div>
+                  <div class="flex justify-between pt-1 border-t border-gray-200/70">
+                    <span class="flex items-center gap-1.5 font-bold text-gray-800"><span class="w-2.5 h-2.5 rounded-xs bg-[#92400e]"></span>휠체어석 (1F)</span>
+                    <span class="font-extrabold text-gray-900">99,000원</span>
+                  </div>
+                </dd>
+
+                <dt class="col-span-3 text-gray-500 font-medium">예매수수료</dt>
+                <dd class="col-span-9 text-gray-700 text-xs font-semibold">장당 2,000원 (결제 시 합산)</dd>
+
+                <dt class="col-span-3 text-gray-500 font-medium">공연장</dt>
+                <dd class="col-span-9 text-gray-800 font-bold">경희대학교 평화의전당</dd>
+              </dl>
+
+              <div id="mode-guide-banner" class="mt-5 p-3.5 rounded-lg bg-rose-50 border border-rose-200">
+                <div class="flex items-center justify-between gap-2">
+                  <span id="mode-guide-title" class="text-xs font-black text-[#FA2828]">실전 풀코스 모드</span>
+                </div>
+                <p id="mode-guide-desc" class="text-xs text-gray-700 mt-1 leading-relaxed">
+                  우측 달력에서 <strong>1/23(토) 18:00</strong> 또는 <strong>1/24(일) 16:00</strong>을 고른 뒤, 실제 서버시간 매 분 <strong>00.000초</strong>에 <strong>[예매하기]</strong>를 누르세요!
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 우측: 티켓링크 관람일/회차 선택 & 예매하기 박스 (4칸) -->
+        <div class="lg:col-span-4 p-6 bg-[#FAFAFB] flex flex-col justify-between">
+          <div class="space-y-5">
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-black text-gray-900 flex items-center gap-1.5">
+                  <span class="w-4 h-4 rounded-full bg-gray-900 text-white text-[10px] inline-flex items-center justify-center">1</span>
+                  관람일 선택
+                </span>
+                <span class="text-xs font-extrabold text-gray-700">2027년 01월</span>
+              </div>
+              <div class="bg-white border border-gray-200 rounded-lg p-3">
+                <div class="grid grid-cols-7 text-center text-[11px] font-bold text-gray-400 pb-2 border-b border-gray-100">
+                  <span class="text-red-500">일</span>
+                  <span>월</span>
+                  <span>화</span>
+                  <span>수</span>
+                  <span>목</span>
+                  <span>금</span>
+                  <span class="text-blue-500">토</span>
+                </div>
+                <div id="tl-calendar-grid" class="grid grid-cols-7 gap-y-1.5 text-center text-xs pt-2"></div>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-black text-gray-900 flex items-center gap-1.5">
+                  <span class="w-4 h-4 rounded-full bg-gray-900 text-white text-[10px] inline-flex items-center justify-center">2</span>
+                  회차 선택
+                </span>
+                <span id="selected-date-label" class="text-xs font-bold text-[#FA2828]">2027.01.23 (토)</span>
+              </div>
+              <div id="session-list-container" class="space-y-2"></div>
+            </div>
+          </div>
+
+          <div class="pt-6 mt-6 border-t border-gray-200">
+            <div id="early-click-warning" class="hidden mb-2 text-center text-xs font-extrabold text-amber-700 bg-amber-100 border border-amber-300 py-1.5 px-2 rounded">
+              ⚠️ 아직 오픈 전입니다! (0.5초 입력 대기)
+            </div>
+            <button
+              id="btn-book-now"
+              type="button"
+              class="w-full py-4 rounded-lg font-black text-lg tracking-tight shadow-md transition flex flex-col items-center justify-center bg-gray-400 text-white cursor-pointer"
+            >
+              <span id="btn-book-main-text">예매오픈 예정</span>
+              <span id="btn-book-sub-text" class="text-[11px] font-semibold opacity-90 mt-0.5">매 분 00.000초 정각 오픈</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== [화면 2] 티켓링크 예매창 (좌석 선택 + 우측 잔여석/결제정보) ==================== -->
+    <div id="view-booking-window" class="hidden bg-white rounded-xl border border-gray-300 shadow-lg overflow-hidden">
+      <div class="bg-[#1F2329] text-white px-5 py-2.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <span class="text-sm font-black tracking-tight">ticket<span class="text-[#FA2828]">link</span> 예매</span>
+          <span class="text-gray-600">|</span>
+          <span id="popup-session-title" class="text-xs font-bold text-gray-200">2027 fromis_9 FANMEETING - 2027.01.23 (토) 18:00</span>
+        </div>
+        <div class="flex items-center gap-1.5 text-[11px]">
+          <span class="px-2.5 py-1 rounded bg-[#FA2828] text-white font-extrabold">01 등급/좌석선택</span>
+          <span class="px-2.5 py-1 rounded bg-[#343840] text-gray-400 font-semibold">02 권종/할인</span>
+          <span class="px-2.5 py-1 rounded bg-[#343840] text-gray-400 font-semibold">03 배송/확인</span>
+          <span class="px-2.5 py-1 rounded bg-[#343840] text-gray-400 font-semibold">04 결제하기</span>
+        </div>
+      </div>
+
+      <div class="bg-[#F1F3F5] border-b border-gray-200 px-5 py-2 flex items-center justify-between text-xs">
+        <div class="flex items-center gap-3">
+          <span class="font-bold text-gray-700">공연장: <strong class="text-gray-900">경희대학교 평화의전당</strong></span>
+          <span id="ticket-fee-badge" class="hidden sm:inline-block bg-amber-100 text-amber-900 font-bold px-2 py-0.5 rounded text-[11px]">
+            티켓가 + 수수료 장당 2,000원
+          </span>
+          <span id="target-mission-badge" class="hidden bg-indigo-600 text-white font-extrabold px-2.5 py-0.5 rounded-full text-[11px]">
+            🎯 미션: 원하는 포도알 아무거나 1석 빠르게 선점!
+          </span>
+        </div>
+        <div class="flex items-center gap-4">
+          <div class="flex items-center gap-1.5">
+            <span class="text-gray-500">이선좌 발생:</span>
+            <span id="iseonjwa-counter" class="font-mono-clock font-black text-[#FA2828]">0회</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="text-gray-500">경과시간:</span>
+            <span id="seat-elapsed-timer" class="font-mono-clock font-black text-gray-900">0.00초</span>
+          </div>
+          <button id="btn-abort-practice" type="button" class="text-xs font-bold text-gray-600 hover:text-gray-900 underline">
+            연습 종료
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 min-h-[600px]">
+        <div class="lg:col-span-8 bg-[#F8FAFC] p-4 md:p-6 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-gray-200 relative">
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-2">
+              <button id="btn-back-minimap" type="button" class="hidden px-2.5 py-1 rounded bg-white border border-gray-300 hover:bg-gray-100 text-xs font-extrabold text-gray-800 shadow-2xs">
+                ← 전체 구역 보기
+              </button>
+              <span id="current-map-title" class="text-sm font-black text-gray-900">전체 좌석배치도 (구역을 클릭하세요)</span>
+            </div>
+            <div class="flex items-center gap-3 text-[11px] font-bold text-gray-600">
+              <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-sky-500 inline-block"></span>선택가능</span>
+              <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-[#FA2828] inline-block"></span>내 선택</span>
+              <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-gray-300 inline-block"></span>선택불가</span>
+            </div>
+          </div>
+
+          <div id="minimap-container" class="flex-1 flex flex-col items-center justify-center bg-white rounded-xl border border-gray-200 p-4 shadow-2xs">
+            <div class="w-64 py-1.5 mb-2 rounded bg-gray-800 text-white text-center text-xs font-black tracking-[0.25em] shadow">
+              STAGE
+            </div>
+            <svg id="venue-minimap-svg" viewBox="0 0 640 530" class="w-full max-w-[620px] h-auto select-none">
+              <text x="22" y="95" font-size="15" font-weight="900" fill="#1e293b">1F</text>
+              <g id="svg-1f-group"></g>
+              <path d="M 75 196 Q 320 214 565 196" fill="none" stroke="#94a3b8" stroke-width="1.5" />
+
+              <text x="22" y="285" font-size="15" font-weight="900" fill="#1e293b">2F</text>
+              <g id="svg-2f-group"></g>
+              <path d="M 75 368 Q 320 386 565 368" fill="none" stroke="#94a3b8" stroke-width="1.5" />
+
+              <text x="22" y="448" font-size="15" font-weight="900" fill="#1e293b">3F</text>
+              <g id="svg-3f-group"></g>
+            </svg>
+            <p class="text-[11px] text-gray-400 mt-1">※ 1F 1~6열 평지 / 2F C구역 후면 FOH 콘솔 반영 (경희대학교 평화의전당 구조)</p>
+          </div>
+
+          <div id="section-zoom-container" class="hidden flex-1 flex flex-col items-center justify-between bg-white rounded-xl border border-gray-200 p-4 shadow-2xs overflow-auto">
+            <div class="w-56 py-1 mb-3 rounded bg-gray-800 text-white text-center text-[11px] font-black tracking-[0.2em]">
+              STAGE 방향
+            </div>
+            <div id="zoom-section-badge" class="mb-2 text-xs font-bold px-3 py-1 rounded-full bg-sky-100 text-sky-900"></div>
+            <div id="seat-grid-wrapper" class="flex flex-col items-center gap-1.5 py-2 overflow-x-auto max-w-full"></div>
+            <div class="text-[11px] text-gray-400 mt-2">포도알을 클릭해 좌석을 선택한 뒤 우측 [좌석선택완료]를 누르세요.</div>
+          </div>
+
+          <div id="seat-hover-tooltip" class="hidden fixed pointer-events-none z-50 bg-gray-900 text-white text-xs font-bold px-2.5 py-1 rounded shadow-lg"></div>
+        </div>
+
+        <div class="lg:col-span-4 p-5 flex flex-col justify-between bg-white">
+          <div class="space-y-4">
+            <div class="border-b border-gray-200 pb-3">
+              <div class="text-[11px] font-bold text-gray-400">선택한 공연 회차</div>
+              <div id="sidebar-session-text" class="text-sm font-black text-gray-900 mt-0.5">2027.01.23 (토) 18:00</div>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-black text-gray-900">등급별 잔여석</span>
+                <button id="btn-refresh-seats" type="button" class="text-xs font-extrabold text-gray-700 hover:text-[#FA2828] bg-gray-100 hover:bg-red-50 border border-gray-300 px-2.5 py-1 rounded flex items-center gap-1 transition">
+                  <span>🔄 새로고침</span>
+                </button>
+              </div>
+              <div class="divide-y divide-gray-100 border border-gray-200 rounded-lg text-xs">
+                <div class="flex items-center justify-between px-3 py-2">
+                  <span class="flex items-center gap-2 font-bold text-gray-800">
+                    <span class="w-3 h-3 rounded-xs bg-[#7dd3fc] border border-sky-400"></span>VIP석 (15,400원)
+                  </span>
+                  <span id="remain-vip" class="font-mono-clock font-black text-gray-900">0석</span>
+                </div>
+                <div class="flex items-center justify-between px-3 py-2">
+                  <span class="flex items-center gap-2 font-bold text-gray-800">
+                    <span class="w-3 h-3 rounded-xs bg-[#1e293b]"></span>R석 (121,000원)
+                  </span>
+                  <span id="remain-r" class="font-mono-clock font-black text-gray-900">0석</span>
+                </div>
+                <div class="flex items-center justify-between px-3 py-2">
+                  <span class="flex items-center gap-2 font-bold text-gray-800">
+                    <span class="w-3 h-3 rounded-xs bg-[#047857]"></span>S석 (110,000원)
+                  </span>
+                  <span id="remain-s" class="font-mono-clock font-black text-gray-900">0석</span>
+                </div>
+                <div class="flex items-center justify-between px-3 py-2">
+                  <span class="flex items-center gap-2 font-bold text-gray-700">
+                    <span class="w-3 h-3 rounded-xs hatched-vip border border-sky-400"></span>시야제한석 (88,000원)
+                  </span>
+                  <span id="remain-restricted" class="font-mono-clock font-bold text-gray-700">0석</span>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-black text-gray-900">선택좌석 내역</span>
+                <button id="btn-clear-selected" type="button" class="text-[11px] text-gray-400 hover:text-gray-700 underline">선택취소</button>
+              </div>
+              <div id="selected-seat-box" class="min-h-[82px] bg-gray-50 border border-gray-200 rounded-lg p-3 flex flex-col justify-center">
+                <p class="text-xs text-gray-400 text-center">좌석을 선택해 주세요.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="pt-4 mt-4 border-t border-gray-200">
+            <button
+              id="btn-complete-seat"
+              type="button"
+              disabled
+              class="w-full py-3.5 rounded-lg font-black text-base text-white bg-gray-300 cursor-not-allowed transition"
+            >
+              좌석선택완료
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ==================== 모달 1: 티켓링크 대기열 팝업 ==================== -->
+  <div id="modal-queue" class="hidden fixed inset-0 z-50 bg-black/65 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl max-w-md w-full p-6 shadow-2xl border border-gray-200 text-center">
+      <div class="text-xs font-extrabold text-[#FA2828] tracking-wider uppercase mb-1">TICKETLINK TRAFFIC QUEUE</div>
+      <h3 class="text-lg font-black text-gray-900">접속 인원이 많아 대기 중입니다</h3>
+      <p class="text-xs text-gray-500 mt-1">잠시만 기다려 주시면 안심예매 보안문자 창으로 이동합니다.</p>
+
+      <div class="my-6 bg-gray-50 border border-gray-200 rounded-xl p-4">
+        <div class="text-xs text-gray-500 font-bold">내 앞 대기인수</div>
+        <div id="queue-count" class="font-mono-clock text-3xl font-black text-[#FA2828] mt-1">320명</div>
+        <div class="w-full bg-gray-200 h-2.5 rounded-full overflow-hidden mt-3">
+          <div id="queue-progress-bar" class="bg-[#FA2828] h-full transition-all duration-150" style="width: 15%"></div>
+        </div>
+      </div>
+
+      <p class="text-[11px] text-gray-400">새로고침하거나 창을 닫지 마세요.</p>
+    </div>
+  </div>
+
+  <!-- ==================== 모달 2: 티켓링크 보안문자(자동예매방지) 팝업 ==================== -->
+  <div id="modal-captcha" class="hidden fixed inset-0 z-50 bg-black/65 flex items-center justify-center p-4">
+    <div id="captcha-box" class="bg-white rounded-xl max-w-sm w-full p-6 shadow-2xl border-2 border-gray-800">
+      <div class="flex items-center justify-between border-b border-gray-200 pb-3 mb-4">
+        <div>
+          <span class="text-[10px] font-extrabold bg-red-100 text-[#FA2828] px-2 py-0.5 rounded">자동예매방지문자</span>
+          <h3 class="text-base font-black text-gray-900 mt-1">보안문자를 입력해 주세요</h3>
+        </div>
+        <span id="captcha-round-badge" class="text-xs font-mono-clock font-extrabold bg-gray-900 text-amber-300 px-2.5 py-1 rounded-lg">1 / 1</span>
+      </div>
+
+      <div class="flex items-center gap-2 mb-3">
+        <canvas id="captcha-canvas" width="220" height="68" class="rounded-lg border border-gray-300 bg-slate-100 flex-1"></canvas>
+        <button id="btn-refresh-captcha" type="button" title="보안문자 새로고침" class="px-3 py-4 rounded-lg border border-gray-300 hover:bg-gray-100 text-sm font-bold text-gray-700 transition">
+          🔄
+        </button>
+      </div>
+
+      <input
+        id="input-captcha"
+        type="text"
+        maxlength="6"
+        autocomplete="off"
+        placeholder="영문/숫자 6자리 (Enter)"
+        class="w-full border-2 border-gray-300 focus:border-[#FA2828] focus:outline-none rounded-lg px-3.5 py-2.5 text-center font-mono-clock text-lg font-black tracking-[0.25em] uppercase"
+      />
+
+      <p id="captcha-error-msg" class="hidden text-xs font-bold text-[#FA2828] mt-2 text-center">
+        입력한 보안문자가 일치하지 않습니다. 다시 입력해 주세요!
+      </p>
+
+      <div class="grid grid-cols-2 gap-2 mt-4">
+        <button id="btn-cancel-captcha" type="button" class="py-2.5 rounded-lg border border-gray-300 text-xs font-bold text-gray-600 hover:bg-gray-50">
+          취소
+        </button>
+        <button id="btn-submit-captcha" type="button" class="py-2.5 rounded-lg tl-red text-white text-xs font-black shadow">
+          입력완료 (Enter)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 모달 3: '이선좌' (이미 선택된 좌석입니다) 경고 ==================== -->
+  <div id="modal-iseonjwa" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl max-w-xs w-full p-5 shadow-2xl border-2 border-[#FA2828] text-center animate-shake">
+      <div class="w-10 h-10 rounded-full bg-red-100 text-[#FA2828] font-black text-xl flex items-center justify-center mx-auto mb-2">
+        !
+      </div>
+      <h4 class="text-base font-black text-gray-900">이미 선택된 좌석입니다.</h4>
+      <p class="text-xs text-gray-500 mt-1">다른 좌석을 빠르게 선택해 주세요. (Space / Enter로 닫기)</p>
+      <button id="btn-close-iseonjwa" type="button" class="mt-4 w-full py-2.5 rounded-lg tl-red text-white text-xs font-black">
+        확인
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== 모달 4: 연습 완료 결과 리포트 ==================== -->
+  <div id="modal-result" class="hidden fixed inset-0 z-50 bg-black/65 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-200">
+      <div class="text-center border-b border-gray-100 pb-4">
+        <span id="result-mode-tag" class="text-[11px] font-extrabold bg-rose-100 text-[#FA2828] px-2.5 py-0.5 rounded-full">TICKETING COMPLETE</span>
+        <h3 id="result-title" class="text-2xl font-black text-gray-900 mt-2">🎉 좌석 선점 성공!</h3>
+        <p id="result-pb-badge" class="hidden mt-1 inline-block text-xs font-black bg-amber-300 text-gray-950 px-2.5 py-0.5 rounded-full">
+          🏆 내 개인 최고기록(PB) 경신!
+        </p>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3 my-4">
+        <div class="bg-gray-50 border border-gray-200 rounded-xl p-3 text-center">
+          <div id="result-metric-label" class="text-[11px] font-bold text-gray-500">총 소요 시간</div>
+          <div id="result-total-time" class="font-mono-clock text-2xl font-black text-[#FA2828] mt-0.5">0.00초</div>
+        </div>
+        <div class="bg-gray-50 border border-gray-200 rounded-xl p-3 text-center">
+          <div id="result-sub-label" class="text-[11px] font-bold text-gray-500">확보 좌석</div>
+          <div id="result-seat-name" class="text-xs font-black text-gray-900 mt-1.5 truncate">-</div>
+          <span id="result-view-tier" class="inline-block mt-1 text-[11px] font-extrabold px-2 py-0.5 rounded bg-sky-100 text-sky-900">-</span>
+        </div>
+      </div>
+
+      <div id="result-lap-details" class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs space-y-1.5"></div>
+
+      <div id="result-ranking-status" class="mt-3 text-center text-[11px] font-bold text-gray-600 bg-amber-50/70 border border-amber-200/80 rounded-lg py-2 px-3"></div>
+
+      <div class="grid grid-cols-2 gap-2.5 mt-5">
+        <button id="btn-result-to-lobby" type="button" class="py-3 rounded-xl border border-gray-300 text-xs font-extrabold text-gray-700 hover:bg-gray-50">
+          상세페이지로
+        </button>
+        <button id="btn-retry-immediate" type="button" class="py-3 rounded-xl tl-red text-white text-xs font-black shadow">
+          ⚡ 바로 다시 도전
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 모달 5: 온라인 랭킹 & 내 로컬 기록 보드 ==================== -->
+  <div id="modal-ranking" class="hidden fixed inset-0 z-50 bg-black/65 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[86vh] flex flex-col shadow-2xl border border-gray-200 overflow-hidden">
+      <div class="px-6 py-4 bg-[#18191B] text-white flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-black">🏆 기록실 & 온라인 랭킹</h3>
+          <p class="text-[11px] text-gray-400">닉네임 저장 시 온라인 랭킹 등록 · 미입력 시 내 기기 로컬에만 저장</p>
+        </div>
+        <button id="btn-close-ranking" type="button" class="text-gray-400 hover:text-white text-lg font-bold px-2">✕</button>
+      </div>
+
+      <div class="px-6 pt-3 bg-gray-50 border-b border-gray-200 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex gap-1">
+          <button id="tab-online-rank" type="button" class="rank-tab px-4 py-2 text-xs font-extrabold rounded-t-lg bg-white border-t border-l border-r border-gray-200 text-[#FA2828]">
+            🌐 온라인 랭킹
+          </button>
+          <button id="tab-local-history" type="button" class="rank-tab px-4 py-2 text-xs font-bold rounded-t-lg text-gray-500 hover:text-gray-800">
+            💻 내 기기 기록
+          </button>
+        </div>
+        <div class="flex items-center gap-2 pb-2">
+          <select id="rank-filter-mode" class="text-xs font-bold border border-gray-300 rounded-lg px-2 py-1 bg-white">
+            <option value="full">실전 풀코스</option>
+            <option value="btnOnly">① 예매버튼 누르기</option>
+            <option value="captchaOnly">② 보안문자 누르기</option>
+            <option value="seatOnly">③ 포도알 누르기</option>
+            <option value="cancel">취켓팅</option>
+          </select>
+          <select id="rank-filter-diff" class="text-xs font-bold border border-gray-300 rounded-lg px-2 py-1 bg-white">
+            <option value="easy">초보</option>
+            <option value="normal" selected>실전</option>
+            <option value="hell">지옥(1열컷)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="p-6 overflow-y-auto flex-1">
+        <div id="panel-online-rank">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-gray-200 text-gray-500 font-bold">
+                <th class="py-2 w-14 text-center">순위</th>
+                <th class="py-2">닉네임</th>
+                <th class="py-2">상세 기록 / 좌석</th>
+                <th class="py-2 text-right">기록</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-online-rank" class="divide-y divide-gray-100"></tbody>
+          </table>
+        </div>
+
+        <div id="panel-local-history" class="hidden">
+          <div class="flex items-center justify-between bg-rose-50 border border-rose-200 rounded-xl px-4 py-2.5 mb-3">
+            <span class="text-xs font-bold text-gray-700">현재 선택된 모드/난이도 내 최고기록(PB):</span>
+            <span id="local-pb-display" class="font-mono-clock text-sm font-black text-[#FA2828]">-</span>
+          </div>
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-gray-200 text-gray-500 font-bold">
+                <th class="py-2">일시</th>
+                <th class="py-2">상세 기록 / 좌석</th>
+                <th class="py-2 text-center">비고</th>
+                <th class="py-2 text-right">기록</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-local-history" class="divide-y divide-gray-100"></tbody>
+          </table>
+          <div class="mt-4 text-right">
+            <button id="btn-clear-local" type="button" class="text-[11px] text-gray-400 hover:text-red-600 underline">
+              내 기기 로컬 기록 전체 삭제
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const TICKET_FEE_PER_SEAT = 2000;
+
+    const SESSIONS = {
+      '2027-01-23': {
+        dateKey: '2027-01-23',
+        dayNum: 23,
+        dateDisplay: '2027.01.23 (토)',
+        timeDisplay: '18:00',
+        roundLabel: '1회 18:00',
+        fullLabel: '2027.01.23 (토) 18:00'
+      },
+      '2027-01-24': {
+        dateKey: '2027-01-24',
+        dayNum: 24,
+        dateDisplay: '2027.01.24 (일)',
+        timeDisplay: '16:00',
+        roundLabel: '2회 16:00',
+        fullLabel: '2027.01.24 (일) 16:00'
+      }
+    };
+
+    const SECTIONS_META = [
+      { id: '1F-E', floor: '1F', zone: 'E', grade: 'VIP', label: '1층 E구역', rows: 14, baseCols: 10, restrictedFromRow: 12 },
+      { id: '1F-D', floor: '1F', zone: 'D', grade: 'VIP', label: '1층 D구역', rows: 16, baseCols: 12, restrictedFromRow: 14 },
+      { id: '1F-C', floor: '1F', zone: 'C', grade: 'VIP', label: '1층 C구역', rows: 17, baseCols: 14, restrictedFromRow: 15 },
+      { id: '1F-B', floor: '1F', zone: 'B', grade: 'VIP', label: '1층 B구역', rows: 16, baseCols: 12, restrictedFromRow: 14 },
+      { id: '1F-A', floor: '1F', zone: 'A', grade: 'VIP', label: '1층 A구역', rows: 14, baseCols: 10, restrictedFromRow: 12 },
+      { id: '2F-E', floor: '2F', zone: 'E', grade: 'R', label: '2층 E구역', rows: 11, baseCols: 11, splitRow: 4 },
+      { id: '2F-D', floor: '2F', zone: 'D', grade: 'R', label: '2층 D구역', rows: 11, baseCols: 12, splitRow: 4 },
+      { id: '2F-C', floor: '2F', zone: 'C', grade: 'R', label: '2층 C구역', rows: 8,  baseCols: 14, splitRow: 4, hasFOH: true },
+      { id: '2F-B', floor: '2F', zone: 'B', grade: 'R', label: '2층 B구역', rows: 11, baseCols: 12, splitRow: 4 },
+      { id: '2F-A', floor: '2F', zone: 'A', grade: 'R', label: '2층 A구역', rows: 11, baseCols: 11, splitRow: 4 },
+      { id: '3F-E', floor: '3F', zone: 'E', grade: 'S', label: '3층 E구역', rows: 9, baseCols: 11, splitRow: 5 },
+      { id: '3F-D', floor: '3F', zone: 'D', grade: 'S', label: '3층 D구역', rows: 9, baseCols: 12, splitRow: 5 },
+      { id: '3F-C', floor: '3F', zone: 'C', grade: 'S', label: '3층 C구역', rows: 9, baseCols: 13, splitRow: 5 },
+      { id: '3F-B', floor: '3F', zone: 'B', grade: 'S', label: '3층 B구역', rows: 9, baseCols: 12, splitRow: 5 },
+      { id: '3F-A', floor: '3F', zone: 'A', grade: 'S', label: '3층 A구역', rows: 9, baseCols: 11, splitRow: 5 },
+    ];
+
+    let seatDatabase = {};
+
+    function generateVenueSeats(mode, difficulty) {
+      seatDatabase = {};
+      SECTIONS_META.forEach((sec) => {
+        const list = [];
+        for (let r = 1; r <= sec.rows; r++) {
+          const colsInRow = sec.baseCols + Math.floor((r - 1) / 4);
+          for (let c = 1; c <= colsInRow; c++) {
+            const isRestricted = sec.restrictedFromRow && r >= sec.restrictedFromRow;
+            const actualGrade = isRestricted ? 'RESTRICTED' : sec.grade;
+
+            let priority = 50;
+            if (sec.floor === '1F') {
+              priority = r * 2 + Math.abs(sec.zone.charCodeAt(0) - 'C'.charCodeAt(0)) * 5;
+              if (r === 7 && (sec.zone === 'C' || sec.zone === 'B' || sec.zone === 'D')) priority -= 8;
+            } else if (sec.floor === '2F') {
+              priority = 22 + r * 3 + Math.abs(sec.zone.charCodeAt(0) - 'C'.charCodeAt(0)) * 4;
+            } else {
+              priority = 45 + r * 3 + Math.abs(sec.zone.charCodeAt(0) - 'C'.charCodeAt(0)) * 4;
+            }
+
+            let status = 'available';
+            if (mode === 'cancel') {
+              status = Math.random() < 0.994 ? 'taken' : 'available';
+            } else {
+              const baseTakenRate = difficulty === 'hell' ? 0.52 : difficulty === 'normal' ? 0.28 : 0.12;
+              const frontBonus = priority < 16 ? 0.2 : 0;
+              if (Math.random() < Math.min(0.88, baseTakenRate + frontBonus)) {
+                status = 'taken';
+              }
+            }
+
+            list.push({
+              id: `${sec.id}-${r}-${c}`,
+              sectionId: sec.id,
+              floor: sec.floor,
+              zone: sec.zone,
+              row: r,
+              col: c,
+              grade: actualGrade,
+              priority,
+              status
+            });
+          }
+        }
+        seatDatabase[sec.id] = list;
+      });
+    }
+
+    const STORAGE_KEYS = {
+      RECORDS: 'fromis9_tl_practice_records_v1',
+      NICKNAME: 'fromis9_tl_practice_nickname_v1'
+    };
+
+    const state = {
+      mode: 'full',
+      difficulty: 'normal',
+      selectedDateKey: '2027-01-23',
+      soundEnabled: true,
+      nickname: localStorage.getItem(STORAGE_KEYS.NICKNAME) || '',
+      isPenaltyLocked: false,
+      tOpenTriggered: 0,
+      tButtonClicked: 0,
+      reactionMs: 0,
+      tCaptchaStart: 0,
+      captchaDurationSec: 0,
+      captchaTypos: 0,
+      captchaAnswer: '',
+      captchaRoundCurrent: 1,
+      captchaRoundTotal: 1,
+      tSeatStart: 0,
+      activeSectionId: null,
+      selectedSeat: null,
+      iseonjwaCount: 0,
+      aiTimerId: null,
+      elapsedTimerId: null,
+      cancelPopTimerId: null
+    };
+
+    let db = null;
+    let currentUser = null;
+    let onlineLeaderboardCache = [];
+    let lastBeepSecond = -1;
+    let toneSynth = null;
+
+    function playBeep(freq = 880, dur = "32n", volDb = -14) {
+      if (!state.soundEnabled || typeof Tone === 'undefined') return;
+      try {
+        if (!toneSynth) {
+          toneSynth = new Tone.Synth({
+            oscillator: { type: 'triangle' },
+            envelope: { attack: 0.003, decay: 0.05, sustain: 0, release: 0.04 }
+          }).toDestination();
+        }
+        if (Tone.context.state !== 'running') {
+          Tone.start().catch(() => {});
+        }
+        toneSynth.volume.value = volDb;
+        toneSynth.triggerAttackRelease(freq, dur);
+      } catch {
+        // 오디오 재생 오류는 무시
+      }
+    }
+
+    function getVirtualNow() {
+      return new Date();
+    }
+
+    function formatClockMs(dateObj) {
+      const hh = String(dateObj.getHours()).padStart(2, '0');
+      const mm = String(dateObj.getMinutes()).padStart(2, '0');
+      const ss = String(dateObj.getSeconds()).padStart(2, '0');
+      const ms = String(dateObj.getMilliseconds()).padStart(3, '0');
+      return `${hh}:${mm}:${ss}.${ms}`;
+    }
+
+    function renderCalendarAndSessions() {
+      const calGrid = document.getElementById('tl-calendar-grid');
+      calGrid.innerHTML = '';
+
+      // 2027년 1월 1일은 금요일(인덱스 5)이므로 일~목 5칸 공백
+      for (let i = 0; i < 5; i++) {
+        const blank = document.createElement('span');
+        calGrid.appendChild(blank);
+      }
+
+      for (let day = 1; day <= 31; day++) {
+        const dateKey = `2027-01-${String(day).padStart(2, '0')}`;
+        const isTarget = Boolean(SESSIONS[dateKey]);
+        const isSelected = state.selectedDateKey === dateKey;
+
+        const cell = document.createElement('button');
+        cell.type = 'button';
+        cell.textContent = String(day);
+
+        if (isTarget) {
+          cell.className = isSelected
+            ? "w-7 h-7 mx-auto rounded-full font-black text-xs bg-[#FA2828] text-white shadow-xs cursor-pointer"
+            : "w-7 h-7 mx-auto rounded-full font-extrabold text-xs bg-rose-50 text-[#FA2828] border border-rose-300 hover:bg-rose-100 cursor-pointer";
+          cell.addEventListener('click', () => {
+            state.selectedDateKey = dateKey;
+            renderCalendarAndSessions();
+          });
+        } else {
+          cell.className = "w-7 h-7 mx-auto rounded-full text-xs text-gray-300 cursor-default";
+          cell.disabled = true;
+        }
+        calGrid.appendChild(cell);
+      }
+
+      const info = SESSIONS[state.selectedDateKey] || SESSIONS['2027-01-23'];
+      document.getElementById('selected-date-label').textContent = info.dateDisplay;
+
+      const sessionContainer = document.getElementById('session-list-container');
+      sessionContainer.innerHTML = '';
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = "w-full text-left px-3.5 py-2.5 rounded-lg border-2 border-[#FA2828] bg-rose-50/70 flex items-center justify-between transition";
+      btn.innerHTML = `
+        <div>
+          <div class="text-xs font-black text-gray-900">${info.roundLabel}</div>
+          <div class="text-[11px] text-gray-600 mt-0.5">${info.fullLabel}</div>
+        </div>
+        <span class="text-[11px] font-extrabold text-[#FA2828] bg-white border border-rose-200 px-2 py-0.5 rounded">선택됨</span>
+      `;
+      sessionContainer.appendChild(btn);
+    }
+
+    function updateClockLoop() {
+      const now = getVirtualNow();
+      document.getElementById('live-clock').textContent = formatClockMs(now);
+
+      const nextMin = new Date(now);
+      nextMin.setSeconds(0, 0);
+      nextMin.setMinutes(nextMin.getMinutes() + 1);
+
+      const targetLabel = `${String(nextMin.getHours()).padStart(2, '0')}:${String(nextMin.getMinutes()).padStart(2, '0')}:00`;
+      document.getElementById('target-minute-label').textContent = targetLabel;
+
+      const sec = now.getSeconds();
+      const remainSec = sec === 0 ? 0 : 60 - sec;
+
+      const btnBook = document.getElementById('btn-book-now');
+      const btnMainText = document.getElementById('btn-book-main-text');
+      const btnSubText = document.getElementById('btn-book-sub-text');
+      const badge = document.getElementById('countdown-badge');
+
+      const needsExactMinute = state.mode === 'full' || state.mode === 'btnOnly';
+
+      if (!needsExactMinute) {
+        btnBook.className = "w-full py-4 rounded-lg font-black text-lg tracking-tight shadow-md transition flex flex-col items-center justify-center tl-red text-white cursor-pointer";
+        btnMainText.textContent = state.mode === 'captchaOnly' ? "보안문자 연습 시작" : state.mode === 'cancel' ? "취켓팅 입장하기" : "좌석배치도 바로가기";
+        btnSubText.textContent = "대기열 없이 즉시 시작";
+        badge.textContent = "즉시가능";
+        badge.className = "text-[11px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-500 text-gray-950";
+      } else {
+        const isExactOpenWindow = sec === 0 && now.getMilliseconds() < 650;
+        if (isExactOpenWindow) {
+          if (state.tOpenTriggered === 0) {
+            const currentMinStart = new Date(now);
+            currentMinStart.setSeconds(0, 0);
+            state.tOpenTriggered = currentMinStart.getTime();
+          }
+          if (!state.isPenaltyLocked) {
+            btnBook.className = "w-full py-4 rounded-lg font-black text-lg tracking-tight shadow-md transition flex flex-col items-center justify-center tl-red text-white cursor-pointer ring-4 ring-red-200";
+            btnMainText.textContent = "예매하기";
+            btnSubText.textContent = `정각 오픈! +0.${String(now.getMilliseconds()).padStart(3, '0')}초`;
+          }
+          badge.textContent = "OPEN!";
+          badge.className = "text-[11px] font-black px-1.5 py-0.5 rounded bg-[#FA2828] text-white animate-pulse";
+        } else {
+          state.tOpenTriggered = 0;
+          if (!state.isPenaltyLocked) {
+            btnBook.className = "w-full py-4 rounded-lg font-black text-lg tracking-tight shadow-xs transition flex flex-col items-center justify-center bg-gray-400 hover:bg-gray-500 text-white cursor-pointer";
+            btnMainText.textContent = "예매오픈 예정";
+            btnSubText.textContent = `다음 정각(:00)까지 ${remainSec}초 남음`;
+          }
+          if (sec >= 55) {
+            badge.textContent = `${60 - sec}초 전`;
+            badge.className = "text-[11px] font-black px-1.5 py-0.5 rounded bg-amber-400 text-gray-950";
+            if (lastBeepSecond !== sec && !document.getElementById('view-detail-page').classList.contains('hidden')) {
+              lastBeepSecond = sec;
+              playBeep(sec === 59 ? 1046 : 784, "32n", -14);
+            }
+          } else {
+            badge.textContent = "대기중";
+            badge.className = "text-[11px] font-bold px-1.5 py-0.5 rounded bg-gray-800 text-gray-300";
+          }
+        }
+      }
+
+      requestAnimationFrame(updateClockLoop);
+    }
+
+    function generateCaptcha() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let code = "";
+      for (let i = 0; i < 6; i++) {
+        code += chars.charAt(Math.floor(Math.random() * chars.length));
+      }
+      state.captchaAnswer = code;
+
+      const canvas = document.getElementById('captcha-canvas');
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      ctx.fillStyle = "#f1f5f9";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      for (let i = 0; i < 7; i++) {
+        ctx.strokeStyle = `rgba(${90 + Math.random() * 110}, ${90 + Math.random() * 110}, ${110 + Math.random() * 110}, 0.65)`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(Math.random() * canvas.width, Math.random() * canvas.height);
+        ctx.lineTo(Math.random() * canvas.width, Math.random() * canvas.height);
+        ctx.stroke();
+      }
+
+      ctx.textBaseline = "middle";
+      for (let i = 0; i < code.length; i++) {
+        ctx.save();
+        const x = 28 + i * 32;
+        const y = 34 + (Math.random() * 10 - 5);
+        const angle = (Math.random() - 0.5) * 0.45;
+        ctx.translate(x, y);
+        ctx.rotate(angle);
+        ctx.font = "900 28px Inter, monospace";
+        ctx.fillStyle = i % 2 === 0 ? "#1e293b" : "#0f172a";
+        ctx.fillText(code[i], -10, 0);
+        ctx.restore();
+      }
+
+      for (let i = 0; i < 45; i++) {
+        ctx.fillStyle = "rgba(71, 85, 105, 0.35)";
+        ctx.fillRect(Math.random() * canvas.width, Math.random() * canvas.height, 2, 2);
+      }
+    }
+
+    function openCaptchaModal(totalRounds = 1) {
+      state.captchaRoundCurrent = 1;
+      state.captchaRoundTotal = totalRounds;
+      state.captchaTypos = 0;
+      state.tCaptchaStart = performance.now();
+
+      updateCaptchaBadge();
+      generateCaptcha();
+      const modal = document.getElementById('modal-captcha');
+      const input = document.getElementById('input-captcha');
+      document.getElementById('captcha-error-msg').classList.add('hidden');
+      input.value = '';
+      modal.classList.remove('hidden');
+      setTimeout(() => input.focus(), 40);
+    }
+
+    function updateCaptchaBadge() {
+      const badge = document.getElementById('captcha-round-badge');
+      if (state.captchaRoundTotal > 1) {
+        badge.textContent = `${state.captchaRoundCurrent} / ${state.captchaRoundTotal} 문제`;
+      } else {
+        badge.textContent = "실전 1문제";
+      }
+    }
+
+    function verifyCaptcha() {
+      const input = document.getElementById('input-captcha');
+      const val = input.value.trim().toUpperCase();
+      if (val === state.captchaAnswer) {
+        playBeep(1174, "32n", -12);
+
+        if (state.captchaRoundCurrent < state.captchaRoundTotal) {
+          state.captchaRoundCurrent += 1;
+          updateCaptchaBadge();
+          generateCaptcha();
+          document.getElementById('captcha-error-msg').classList.add('hidden');
+          input.value = '';
+          input.focus();
+          return;
+        }
+
+        state.captchaDurationSec = (performance.now() - state.tCaptchaStart) / 1000;
+        document.getElementById('modal-captcha').classList.add('hidden');
+
+        if (state.mode === 'captchaOnly') {
+          finishCaptchaOnlyPractice();
+        } else {
+          enterBookingWindow();
+        }
+      } else {
+        state.captchaTypos += 1;
+        playBeep(220, "16n", -8);
+        document.getElementById('captcha-error-msg').classList.remove('hidden');
+        const box = document.getElementById('captcha-box');
+        box.classList.remove('animate-shake');
+        void box.offsetWidth;
+        box.classList.add('animate-shake');
+        input.value = '';
+        input.focus();
+      }
+    }
+
+    function handleMainActionClick() {
+      const now = getVirtualNow();
+      const sec = now.getSeconds();
+      const remainSec = sec === 0 ? 0 : 60 - sec;
+      const needsExactMinute = state.mode === 'full' || state.mode === 'btnOnly';
+
+      if (needsExactMinute) {
+        const isExactOpenWindow = sec === 0 && now.getMilliseconds() < 650;
+        if (!isExactOpenWindow) {
+          playBeep(240, "16n", -8);
+          state.isPenaltyLocked = true;
+          const warnEl = document.getElementById('early-click-warning');
+          const btnBook = document.getElementById('btn-book-now');
+          warnEl.textContent = sec === 0
+            ? "⚠️ 정각 오픈 창(0.65초)이 지났습니다! 다음 정각(:00)을 기다리거나 좌석연습 모드를 이용해 주세요."
+            : `⚠️ 정각(:00) 오픈 전입니다! (${remainSec}초 남음 · 0.5초 대기)`;
+          warnEl.classList.remove('hidden');
+          btnBook.classList.add('animate-shake', 'bg-amber-600');
+          document.getElementById('btn-book-main-text').textContent = "정각 오픈 대기 중";
+
+          setTimeout(() => {
+            state.isPenaltyLocked = false;
+            warnEl.classList.add('hidden');
+            btnBook.classList.remove('animate-shake', 'bg-amber-600');
+          }, 500);
+          return;
+        }
+        state.tButtonClicked = performance.now();
+        state.reactionMs = Math.max(15, now.getTime() - state.tOpenTriggered);
+      } else {
+        state.tButtonClicked = performance.now();
+        state.reactionMs = 0;
+      }
+
+      if (state.mode === 'btnOnly') {
+        finishButtonOnlyPractice();
+        return;
+      }
+
+      if (state.mode === 'captchaOnly') {
+        openCaptchaModal(5);
+        return;
+      }
+
+      state.iseonjwaCount = 0;
+      state.selectedSeat = null;
+      state.activeSectionId = null;
+      generateVenueSeats(state.mode === 'seatOnly' ? 'seat' : state.mode, state.difficulty);
+
+      if (state.mode === 'full') {
+        startQueueSimulation();
+      } else {
+        enterBookingWindow();
+      }
+    }
+
+    function startQueueSimulation() {
+      const modal = document.getElementById('modal-queue');
+      const countEl = document.getElementById('queue-count');
+      const barEl = document.getElementById('queue-progress-bar');
+      modal.classList.remove('hidden');
+
+      let remaining = state.difficulty === 'hell' ? 620 : state.difficulty === 'normal' ? 320 : 110;
+      const initial = remaining;
+      barEl.style.width = '12%';
+      countEl.textContent = `${remaining}명`;
+
+      const interval = setInterval(() => {
+        const step = Math.ceil(initial / 11) + Math.floor(Math.random() * 22);
+        remaining = Math.max(0, remaining - step);
+        const pct = remaining === 0 ? 100 : Math.min(95, Math.max(12, Math.round(((initial - remaining) / initial) * 100)));
+        countEl.textContent = `${remaining}명`;
+        barEl.style.width = `${pct}%`;
+
+        if (remaining <= 0) {
+          clearInterval(interval);
+          setTimeout(() => {
+            modal.classList.add('hidden');
+            openCaptchaModal(1);
+          }, 120);
+        }
+      }, 105);
+    }
+
+    async function finishButtonOnlyPractice() {
+      playBeep(1318, "16n", -10);
+      const reactionSec = Number((state.reactionMs / 1000).toFixed(3));
+      const sessionInfo = SESSIONS[state.selectedDateKey];
+
+      let gradeText = "A급 안정권";
+      let badgeClass = "bg-sky-600 text-white";
+      if (reactionSec <= 0.18) {
+        gradeText = "S+급 신의 손 (1열 직행)";
+        badgeClass = "bg-[#FA2828] text-white";
+      } else if (reactionSec <= 0.35) {
+        gradeText = "S급 칼클릭";
+        badgeClass = "bg-indigo-600 text-white";
+      } else if (reactionSec > 0.7) {
+        gradeText = "B급 조금 늦음";
+        badgeClass = "bg-gray-600 text-white";
+      }
+
+      const record = {
+        id: Date.now(),
+        timestamp: new Date().toLocaleString('ko-KR', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }),
+        mode: 'btnOnly',
+        difficulty: state.difficulty,
+        totalTime: reactionSec,
+        seatLabel: `${sessionInfo.roundLabel} · ${state.reactionMs}ms`,
+        viewTier: gradeText,
+        memo: `정각 오차 +${state.reactionMs}ms`
+      };
+
+      const isNewPB = saveLocalRecord(record);
+      await showResultModal({
+        tag: "BUTTON REACTION TEST",
+        title: "👆 예매버튼 반응속도 결과",
+        metricLabel: "정각 클릭 반응속도",
+        metricValue: `${reactionSec.toFixed(3)}초`,
+        subLabel: "반응 등급",
+        subValue: `${state.reactionMs}ms (${sessionInfo.roundLabel})`,
+        tierText: gradeText,
+        tierClass: badgeClass,
+        isNewPB,
+        lapHtml: `
+          <div class="flex justify-between"><span class="text-gray-600">목표 정각 시각</span><span class="font-bold text-gray-900">매 분 00.000초</span></div>
+          <div class="flex justify-between"><span class="text-gray-600">실제 클릭 지연</span><span class="font-mono-clock font-black text-[#FA2828]">+${state.reactionMs} ms</span></div>
+          <div class="flex justify-between"><span class="text-gray-600">선택 회차</span><span class="font-bold text-gray-800">${sessionInfo.fullLabel}</span></div>
+        `,
+        record
+      });
+    }
+
+    async function finishCaptchaOnlyPractice() {
+      playBeep(1318, "16n", -10);
+      const totalSec = Number(state.captchaDurationSec.toFixed(2));
+      const avgPerCaptcha = (totalSec / 5).toFixed(2);
+
+      let gradeText = "A급 안정적";
+      let badgeClass = "bg-sky-600 text-white";
+      if (totalSec <= 7.5 && state.captchaTypos === 0) {
+        gradeText = "S+급 인간 매크로";
+        badgeClass = "bg-[#FA2828] text-white";
+      } else if (totalSec <= 10.5) {
+        gradeText = "S급 고수";
+        badgeClass = "bg-indigo-600 text-white";
+      }
+
+      const record = {
+        id: Date.now(),
+        timestamp: new Date().toLocaleString('ko-KR', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }),
+        mode: 'captchaOnly',
+        difficulty: state.difficulty,
+        totalTime: totalSec,
+        seatLabel: `5문제 평균 ${avgPerCaptcha}초 (오타 ${state.captchaTypos}회)`,
+        viewTier: gradeText,
+        memo: `평균 ${avgPerCaptcha}초 / 오타 ${state.captchaTypos}회`
+      };
+
+      const isNewPB = saveLocalRecord(record);
+      await showResultModal({
+        tag: "CAPTCHA 5-ROUND TIME ATTACK",
+        title: "⌨️ 보안문자 5연속 집중 결과",
+        metricLabel: "5문제 총 소요시간",
+        metricValue: `${totalSec.toFixed(2)}초`,
+        subLabel: "문제당 평균 / 오타",
+        subValue: `평균 ${avgPerCaptcha}초 / 오타 ${state.captchaTypos}회`,
+        tierText: gradeText,
+        tierClass: badgeClass,
+        isNewPB,
+        lapHtml: `
+          <div class="flex justify-between"><span class="text-gray-600">총 출제 문항</span><span class="font-bold text-gray-900">6자리 영문+숫자 × 5문제</span></div>
+          <div class="flex justify-between"><span class="text-gray-600">문항당 평균 입력 속도</span><span class="font-mono-clock font-bold text-gray-900">${avgPerCaptcha}초</span></div>
+          <div class="flex justify-between"><span class="text-gray-600">오타 발생 횟수</span><span class="font-bold text-[#FA2828]">${state.captchaTypos}회</span></div>
+        `,
+        record
+      });
+    }
+
+    function renderMinimapSVG() {
+      const g1 = document.getElementById('svg-1f-group');
+      const g2 = document.getElementById('svg-2f-group');
+      const g3 = document.getElementById('svg-3f-group');
+      g1.innerHTML = ''; g2.innerHTML = ''; g3.innerHTML = '';
+
+      const f1Coords = [
+        { id: '1F-E', x: 115, y: 38, w: 68, h: 125, tilt: -14 },
+        { id: '1F-D', x: 193, y: 32, w: 72, h: 132, tilt: -6 },
+        { id: '1F-C', x: 277, y: 30, w: 86, h: 135, tilt: 0 },
+        { id: '1F-B', x: 375, y: 32, w: 72, h: 132, tilt: 6 },
+        { id: '1F-A', x: 457, y: 38, w: 68, h: 125, tilt: 14 },
+      ];
+
+      f1Coords.forEach((b) => {
+        const avail = countAvailableInSection(b.id);
+        const cx = b.x + b.w / 2;
+        const cy = b.y + b.h / 2;
+        const group = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        group.setAttribute("class", "minimap-section");
+        group.setAttribute("transform", `rotate(${b.tilt} ${cx} ${cy})`);
+        group.addEventListener('click', () => openSectionZoom(b.id));
+
+        const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        rect.setAttribute("x", b.x); rect.setAttribute("y", b.y);
+        rect.setAttribute("width", b.w); rect.setAttribute("height", b.h);
+        rect.setAttribute("rx", 6);
+        rect.setAttribute("fill", avail > 0 ? "#bae6fd" : "#e2e8f0");
+        rect.setAttribute("stroke", "#7dd3fc");
+        group.appendChild(rect);
+
+        const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        line.setAttribute("x1", b.x); line.setAttribute("y1", b.y + 52);
+        line.setAttribute("x2", b.x + b.w); line.setAttribute("y2", b.y + 52);
+        line.setAttribute("stroke", "#ffffff"); line.setAttribute("stroke-width", "2");
+        group.appendChild(line);
+
+        const resRect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        resRect.setAttribute("x", b.x); resRect.setAttribute("y", b.y + b.h - 24);
+        resRect.setAttribute("width", b.w); resRect.setAttribute("height", 24);
+        resRect.setAttribute("rx", 3);
+        resRect.setAttribute("fill", avail > 0 ? "#7dd3fc" : "#cbd5e1");
+        resRect.setAttribute("opacity", "0.65");
+        group.appendChild(resRect);
+
+        const txt = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        txt.setAttribute("x", cx); txt.setAttribute("y", cy + 4);
+        txt.setAttribute("text-anchor", "middle");
+        txt.setAttribute("font-size", "12"); txt.setAttribute("font-weight", "900");
+        txt.setAttribute("fill", avail > 0 ? "#0369a1" : "#94a3b8");
+        txt.textContent = avail > 0 ? `${avail}석` : "매진";
+        group.appendChild(txt);
+
+        g1.appendChild(group);
+      });
+
+      [96, 522].forEach((wx) => {
+        const wRect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        wRect.setAttribute("x", wx); wRect.setAttribute("y", 95);
+        wRect.setAttribute("width", 22); wRect.setAttribute("height", 10);
+        wRect.setAttribute("rx", 2); wRect.setAttribute("fill", "#92400e");
+        g1.appendChild(wRect);
+      });
+
+      const f2Coords = [
+        { id: '2F-E', x: 112, y: 218, w: 68, h: 120, tilt: -14 },
+        { id: '2F-D', x: 192, y: 224, w: 72, h: 122, tilt: -6 },
+        { id: '2F-C', x: 277, y: 226, w: 86, h: 85,  tilt: 0 },
+        { id: '2F-B', x: 375, y: 224, w: 72, h: 122, tilt: 6 },
+        { id: '2F-A', x: 459, y: 218, w: 68, h: 120, tilt: 14 },
+      ];
+
+      f2Coords.forEach((b) => {
+        const avail = countAvailableInSection(b.id);
+        const cx = b.x + b.w / 2;
+        const cy = b.y + b.h / 2;
+        const group = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        group.setAttribute("class", "minimap-section");
+        group.setAttribute("transform", `rotate(${b.tilt} ${cx} ${cy})`);
+        group.addEventListener('click', () => openSectionZoom(b.id));
+
+        const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        rect.setAttribute("x", b.x); rect.setAttribute("y", b.y);
+        rect.setAttribute("width", b.w); rect.setAttribute("height", b.h);
+        rect.setAttribute("rx", 5);
+        rect.setAttribute("fill", avail > 0 ? "#1e293b" : "#cbd5e1");
+        group.appendChild(rect);
+
+        const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        line.setAttribute("x1", b.x); line.setAttribute("y1", b.y + 32);
+        line.setAttribute("x2", b.x + b.w); line.setAttribute("y2", b.y + 32);
+        line.setAttribute("stroke", "#f8fafc"); line.setAttribute("stroke-width", "3");
+        group.appendChild(line);
+
+        const txt = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        txt.setAttribute("x", cx); txt.setAttribute("y", cy + 8);
+        txt.setAttribute("text-anchor", "middle");
+        txt.setAttribute("font-size", "12"); txt.setAttribute("font-weight", "900");
+        txt.setAttribute("fill", avail > 0 ? "#ffffff" : "#64748b");
+        txt.textContent = avail > 0 ? `${avail}석` : "매진";
+        group.appendChild(txt);
+
+        g2.appendChild(group);
+      });
+
+      const fohRect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      fohRect.setAttribute("x", 277); fohRect.setAttribute("y", 318);
+      fohRect.setAttribute("width", 86); fohRect.setAttribute("height", 30);
+      fohRect.setAttribute("rx", 4); fohRect.setAttribute("fill", "#9ca3af");
+      g2.appendChild(fohRect);
+
+      const fohTxt = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      fohTxt.setAttribute("x", 320); fohTxt.setAttribute("y", 337);
+      fohTxt.setAttribute("text-anchor", "middle");
+      fohTxt.setAttribute("font-size", "11"); fohTxt.setAttribute("font-weight", "900");
+      fohTxt.setAttribute("fill", "#1f2937");
+      fohTxt.textContent = "FOH";
+      g2.appendChild(fohTxt);
+
+      const f3Coords = [
+        { id: '3F-E', x: 115, y: 388, w: 66, h: 105, tilt: -13 },
+        { id: '3F-D', x: 193, y: 394, w: 72, h: 108, tilt: -6 },
+        { id: '3F-C', x: 277, y: 396, w: 86, h: 110, tilt: 0 },
+        { id: '3F-B', x: 375, y: 394, w: 72, h: 108, tilt: 6 },
+        { id: '3F-A', x: 458, y: 388, w: 66, h: 105, tilt: 13 },
+      ];
+
+      f3Coords.forEach((b) => {
+        const avail = countAvailableInSection(b.id);
+        const cx = b.x + b.w / 2;
+        const cy = b.y + b.h / 2;
+        const group = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        group.setAttribute("class", "minimap-section");
+        group.setAttribute("transform", `rotate(${b.tilt} ${cx} ${cy})`);
+        group.addEventListener('click', () => openSectionZoom(b.id));
+
+        const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        rect.setAttribute("x", b.x); rect.setAttribute("y", b.y);
+        rect.setAttribute("width", b.w); rect.setAttribute("height", b.h);
+        rect.setAttribute("rx", 5);
+        rect.setAttribute("fill", avail > 0 ? "#047857" : "#cbd5e1");
+        group.appendChild(rect);
+
+        const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        line.setAttribute("x1", b.x); line.setAttribute("y1", b.y + 52);
+        line.setAttribute("x2", b.x + b.w); line.setAttribute("y2", b.y + 52);
+        line.setAttribute("stroke", "#f8fafc"); line.setAttribute("stroke-width", "3");
+        group.appendChild(line);
+
+        const txt = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        txt.setAttribute("x", cx); txt.setAttribute("y", cy + 5);
+        txt.setAttribute("text-anchor", "middle");
+        txt.setAttribute("font-size", "12"); txt.setAttribute("font-weight", "900");
+        txt.setAttribute("fill", avail > 0 ? "#ffffff" : "#64748b");
+        txt.textContent = avail > 0 ? `${avail}석` : "매진";
+        group.appendChild(txt);
+
+        g3.appendChild(group);
+      });
+    }
+
+    function openSectionZoom(sectionId) {
+      state.activeSectionId = sectionId;
+      const meta = SECTIONS_META.find((s) => s.id === sectionId);
+      document.getElementById('minimap-container').classList.add('hidden');
+      document.getElementById('section-zoom-container').classList.remove('hidden');
+      document.getElementById('btn-back-minimap').classList.remove('hidden');
+      document.getElementById('current-map-title').textContent = `${meta.label} (${getGradeDisplayName(meta.grade)}) 좌석 선택`;
+
+      const badge = document.getElementById('zoom-section-badge');
+      if (meta.floor === '1F') {
+        badge.textContent = `${meta.label} · 1~6열 평지 / 7열~ 단차 시작 / 뒷열 일부 시야제한석`;
+        badge.className = "mb-2 text-xs font-bold px-3 py-1 rounded-full bg-sky-100 text-sky-900";
+      } else if (meta.floor === '2F') {
+        badge.textContent = `${meta.label} (R석) · 전면 안전난간 유의`;
+        badge.className = "mb-2 text-xs font-bold px-3 py-1 rounded-full bg-slate-200 text-slate-900";
+      } else {
+        badge.textContent = `${meta.label} (S석) · 경사 계단식 좌석`;
+        badge.className = "mb-2 text-xs font-bold px-3 py-1 rounded-full bg-emerald-100 text-emerald-900";
+      }
+
+      renderZoomedSeatGrid();
+    }
+
+    function backToMinimap() {
+      state.activeSectionId = null;
+      document.getElementById('section-zoom-container').classList.add('hidden');
+      document.getElementById('minimap-container').classList.remove('hidden');
+      document.getElementById('btn-back-minimap').classList.add('hidden');
+      document.getElementById('current-map-title').textContent = "전체 좌석배치도 (구역을 클릭하세요)";
+      renderMinimapSVG();
+    }
+
+    function renderZoomedSeatGrid() {
+      if (!state.activeSectionId) return;
+      const meta = SECTIONS_META.find((s) => s.id === state.activeSectionId);
+      const seats = seatDatabase[state.activeSectionId] || [];
+      const wrapper = document.getElementById('seat-grid-wrapper');
+      wrapper.innerHTML = '';
+
+      const rowsMap = {};
+      seats.forEach((s) => {
+        if (!rowsMap[s.row]) rowsMap[s.row] = [];
+        rowsMap[s.row].push(s);
+      });
+
+      Object.keys(rowsMap).forEach((rowNumStr) => {
+        const r = Number(rowNumStr);
+        if ((meta.floor === '1F' && r === 7) || (meta.splitRow && r === meta.splitRow + 1)) {
+          const divider = document.createElement('div');
+          divider.className = "w-full text-center text-[10px] text-gray-400 border-t border-dashed border-gray-300 my-1 pt-0.5";
+          divider.textContent = meta.floor === '1F' ? "▲ 평지 구간 끝 / 7열부터 단차 시작 ▼" : "── 통 로 ──";
+          wrapper.appendChild(divider);
+        }
+
+        const rowDiv = document.createElement('div');
+        rowDiv.className = "flex items-center gap-1.5";
+
+        const rowLabel = document.createElement('span');
+        rowLabel.className = "w-8 text-right text-[11px] font-bold text-gray-400 mr-1";
+        rowLabel.textContent = `${r}열`;
+        rowDiv.appendChild(rowLabel);
+
+        rowsMap[r].forEach((seat) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+
+          let bgClass = "bg-gray-300 cursor-not-allowed";
+          if (seat.status === 'available') {
+            if (seat.grade === 'VIP') bgClass = "bg-sky-500 hover:bg-sky-400 cursor-pointer";
+            else if (seat.grade === 'R') bgClass = "bg-indigo-600 hover:bg-indigo-500 cursor-pointer";
+            else if (seat.grade === 'S') bgClass = "bg-emerald-600 hover:bg-emerald-500 cursor-pointer";
+            else bgClass = "bg-teal-400 hover:bg-teal-300 cursor-pointer";
+          } else if (seat.status === 'selected') {
+            bgClass = "selected";
+          }
+
+          btn.className = `seat-dot w-5 h-5 rounded-full text-[9px] font-bold text-white flex items-center justify-center ${bgClass}`;
+          btn.textContent = seat.col;
+
+          btn.addEventListener('mouseenter', (e) => {
+            const tip = document.getElementById('seat-hover-tooltip');
+            tip.textContent = `${meta.label} ${seat.row}열 ${seat.col}번 (${getGradeDisplayName(seat.grade)})`;
+            tip.classList.remove('hidden');
+            tip.style.left = `${e.clientX + 12}px`;
+            tip.style.top = `${e.clientY - 28}px`;
+          });
+          btn.addEventListener('mousemove', (e) => {
+            const tip = document.getElementById('seat-hover-tooltip');
+            tip.style.left = `${e.clientX + 12}px`;
+            tip.style.top = `${e.clientY - 28}px`;
+          });
+          btn.addEventListener('mouseleave', () => {
+            document.getElementById('seat-hover-tooltip').classList.add('hidden');
+          });
+
+          btn.addEventListener('click', () => handleSeatClick(seat));
+          rowDiv.appendChild(btn);
+        });
+
+        wrapper.appendChild(rowDiv);
+      });
+    }
+
+    function handleSeatClick(seat) {
+      if (seat.status === 'taken') {
+        triggerIseonjwaModal();
+        return;
+      }
+
+      const raceChance = state.difficulty === 'hell' ? 0.38 : state.difficulty === 'normal' ? 0.18 : 0.04;
+      if (seat.status === 'available' && seat.priority < 18 && Math.random() < raceChance) {
+        seat.status = 'taken';
+        renderZoomedSeatGrid();
+        updateRemainingCounters();
+        triggerIseonjwaModal();
+        return;
+      }
+
+      if (state.selectedSeat) {
+        state.selectedSeat.status = 'available';
+      }
+
+      if (state.selectedSeat && state.selectedSeat.id === seat.id) {
+        state.selectedSeat = null;
+      } else {
+        seat.status = 'selected';
+        state.selectedSeat = seat;
+        playBeep(1046, "32n", -14);
+      }
+
+      renderZoomedSeatGrid();
+      updateSelectedSeatPanel();
+      updateRemainingCounters();
+    }
+
+    function triggerIseonjwaModal() {
+      state.iseonjwaCount += 1;
+      document.getElementById('iseonjwa-counter').textContent = `${state.iseonjwaCount}회`;
+      playBeep(260, "16n", -8);
+      const modal = document.getElementById('modal-iseonjwa');
+      modal.classList.remove('hidden');
+      document.getElementById('btn-close-iseonjwa').focus();
+    }
+
+    function startAICompetitionLoop() {
+      stopAllPracticeTimers();
+      state.tSeatStart = performance.now();
+
+      state.elapsedTimerId = setInterval(() => {
+        const now = performance.now();
+        const totalSec = state.mode === 'full'
+          ? (now - state.tButtonClicked + state.reactionMs) / 1000
+          : (now - state.tSeatStart) / 1000;
+        document.getElementById('seat-elapsed-timer').textContent = `${totalSec.toFixed(2)}초`;
+      }, 50);
+
+      if (state.mode === 'cancel') {
+        state.cancelPopTimerId = setInterval(() => {
+          spawnCancellationSeat();
+        }, 1600);
+        return;
+      }
+
+      const tickMs = state.difficulty === 'hell' ? 140 : state.difficulty === 'normal' ? 280 : 550;
+      const batchSize = state.difficulty === 'hell' ? 14 : state.difficulty === 'normal' ? 8 : 4;
+
+      state.aiTimerId = setInterval(() => {
+        const availableList = [];
+        Object.values(seatDatabase).forEach((arr) => {
+          arr.forEach((s) => {
+            if (s.status === 'available') availableList.push(s);
+          });
+        });
+
+        if (availableList.length === 0) return;
+
+        availableList.sort((a, b) => (a.priority + Math.random() * 6) - (b.priority + Math.random() * 6));
+        availableList.slice(0, batchSize).forEach((t) => { t.status = 'taken'; });
+
+        updateRemainingCounters();
+        if (state.activeSectionId) renderZoomedSeatGrid();
+        else renderMinimapSVG();
+      }, tickMs);
+    }
+
+    function spawnCancellationSeat() {
+      const allTaken = [];
+      Object.values(seatDatabase).forEach((arr) => {
+        arr.forEach((s) => {
+          if (s.status === 'taken') allTaken.push(s);
+        });
+      });
+      if (allTaken.length === 0) return;
+
+      const count = Math.random() < 0.35 ? 2 : 1;
+      for (let i = 0; i < count; i++) {
+        const pick = allTaken[Math.floor(Math.random() * allTaken.length)];
+        pick.status = 'available';
+      }
+      playBeep(1318, "32n", -16);
+      updateRemainingCounters();
+      if (state.activeSectionId) renderZoomedSeatGrid();
+      else renderMinimapSVG();
+    }
+
+    function stopAllPracticeTimers() {
+      if (state.aiTimerId) clearInterval(state.aiTimerId);
+      if (state.elapsedTimerId) clearInterval(state.elapsedTimerId);
+      if (state.cancelPopTimerId) clearInterval(state.cancelPopTimerId);
+      state.aiTimerId = null;
+      state.elapsedTimerId = null;
+      state.cancelPopTimerId = null;
+    }
+
+    function enterBookingWindow() {
+      const sessionInfo = SESSIONS[state.selectedDateKey];
+      document.getElementById('popup-session-title').textContent =
+        `2027 fromis_9 FANMEETING - ${sessionInfo.fullLabel}`;
+      document.getElementById('sidebar-session-text').textContent = sessionInfo.fullLabel;
+
+      const missionBadge = document.getElementById('target-mission-badge');
+      if (state.mode === 'seatOnly') {
+        missionBadge.classList.remove('hidden');
+      } else {
+        missionBadge.classList.add('hidden');
+      }
+
+      document.getElementById('view-detail-page').classList.add('hidden');
+      document.getElementById('view-booking-window').classList.remove('hidden');
+      document.getElementById('iseonjwa-counter').textContent = '0회';
+
+      backToMinimap();
+      updateRemainingCounters();
+      updateSelectedSeatPanel();
+      startAICompetitionLoop();
+    }
+
+    function exitBookingWindowToLobby() {
+      stopAllPracticeTimers();
+      document.getElementById('view-booking-window').classList.add('hidden');
+      document.getElementById('view-detail-page').classList.remove('hidden');
+    }
+
+    function getGradeDisplayName(grade) {
+      if (grade === 'VIP') return 'VIP석';
+      if (grade === 'R') return 'R석';
+      if (grade === 'S') return 'S석';
+      if (grade === 'WHEELCHAIR') return '휠체어석';
+      return '시야제한석';
+    }
+
+    function getGradePriceNumber(grade) {
+      if (grade === 'VIP') return 15400;
+      if (grade === 'R') return 121000;
+      if (grade === 'S') return 110000;
+      if (grade === 'WHEELCHAIR') return 99000;
+      return 88000;
+    }
+
+    function getGradePrice(grade) {
+      return `${getGradePriceNumber(grade).toLocaleString('ko-KR')}원`;
+    }
+
+    function countAvailableInSection(sectionId) {
+      const list = seatDatabase[sectionId] || [];
+      return list.filter((s) => s.status === 'available' || s.status === 'selected').length;
+    }
+
+    function updateRemainingCounters() {
+      let vip = 0, r = 0, s = 0, res = 0;
+      Object.values(seatDatabase).forEach((arr) => {
+        arr.forEach((seat) => {
+          if (seat.status === 'available' || seat.status === 'selected') {
+            if (seat.grade === 'VIP') vip++;
+            else if (seat.grade === 'R') r++;
+            else if (seat.grade === 'S') s++;
+            else if (seat.grade === 'RESTRICTED') res++;
+          }
+        });
+      });
+
+      document.getElementById('remain-vip').textContent = `${vip}석`;
+      document.getElementById('remain-r').textContent = `${r}석`;
+      document.getElementById('remain-s').textContent = `${s}석`;
+      document.getElementById('remain-restricted').textContent = `${res}석`;
+    }
+
+    function updateSelectedSeatPanel() {
+      const box = document.getElementById('selected-seat-box');
+      const btnDone = document.getElementById('btn-complete-seat');
+
+      if (!state.selectedSeat) {
+        box.innerHTML = `<p class="text-xs text-gray-400 text-center">좌석을 선택해 주세요.</p>`;
+        btnDone.disabled = true;
+        btnDone.className = "w-full py-3.5 rounded-lg font-black text-base text-white bg-gray-300 cursor-not-allowed transition";
+        return;
+      }
+
+      const meta = SECTIONS_META.find((m) => m.id === state.selectedSeat.sectionId);
+      const seat = state.selectedSeat;
+      const basePrice = getGradePriceNumber(seat.grade);
+      const totalWithFee = basePrice + TICKET_FEE_PER_SEAT;
+      box.innerHTML = `
+        <div class="space-y-1.5">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <span class="text-[11px] font-extrabold text-[#FA2828]">${getGradeDisplayName(seat.grade)}</span>
+              <p class="text-sm font-black text-gray-900 mt-0.5">${meta.label} ${seat.row}열 ${seat.col}번</p>
+              <p class="text-xs text-gray-600 mt-0.5">티켓가 ${basePrice.toLocaleString('ko-KR')}원 + 수수료 ${TICKET_FEE_PER_SEAT.toLocaleString('ko-KR')}원</p>
+            </div>
+            <span class="bg-red-100 text-[#FA2828] text-xs font-black px-2 py-1 rounded shrink-0">1매</span>
+          </div>
+          <div class="pt-1.5 border-t border-gray-200 flex items-center justify-between text-xs">
+            <span class="font-bold text-gray-700">총 결제 예정금액</span>
+            <span class="font-mono-clock font-black text-[#FA2828] text-sm">${totalWithFee.toLocaleString('ko-KR')}원</span>
+          </div>
+        </div>
+      `;
+
+      btnDone.disabled = false;
+      btnDone.className = "w-full py-3.5 rounded-lg font-black text-base text-white tl-red cursor-pointer transition shadow-md";
+    }
+
+    function evaluateSeatViewTier(seat) {
+      if (seat.grade === 'RESTRICTED') return { tier: 'C급 시야제한', badgeClass: 'bg-gray-600 text-white' };
+      if (seat.floor === '1F' && (seat.zone === 'C' || seat.zone === 'B' || seat.zone === 'D') && seat.row <= 8) {
+        return { tier: 'S+급 초근접 명당', badgeClass: 'bg-[#FA2828] text-white' };
+      }
+      if (seat.floor === '1F') return { tier: 'S급 1층 VIP', badgeClass: 'bg-sky-600 text-white' };
+      if (seat.floor === '2F' && seat.row <= 4) return { tier: 'A+급 2층 앞블록 명당', badgeClass: 'bg-indigo-600 text-white' };
+      if (seat.floor === '2F') return { tier: 'A급 2층 R석', badgeClass: 'bg-slate-700 text-white' };
+      return { tier: 'B급 3층 S석', badgeClass: 'bg-emerald-700 text-white' };
+    }
+
+    async function completeSeatTicketingRun() {
+      if (!state.selectedSeat) return;
+      stopAllPracticeTimers();
+      playBeep(1318, "16n", -10);
+      setTimeout(() => playBeep(1567, "8n", -10), 90);
+
+      const now = performance.now();
+      const seatDurationSec = (now - state.tSeatStart) / 1000;
+      const captchaSec = state.mode === 'full' ? (state.captchaDurationSec || 0) : 0;
+      const reactionSec = state.mode === 'full' ? (state.reactionMs / 1000) : 0;
+      const totalSec = state.mode === 'full'
+        ? (reactionSec + captchaSec + seatDurationSec)
+        : seatDurationSec;
+
+      const meta = SECTIONS_META.find((m) => m.id === state.selectedSeat.sectionId);
+      const sessionInfo = SESSIONS[state.selectedDateKey];
+      const seatLabel = `${meta.label} ${state.selectedSeat.row}열 ${state.selectedSeat.col}번`;
+      const viewEval = evaluateSeatViewTier(state.selectedSeat);
+
+      const record = {
+        id: Date.now(),
+        timestamp: new Date().toLocaleString('ko-KR', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }),
+        mode: state.mode,
+        difficulty: state.difficulty,
+        totalTime: Number(totalSec.toFixed(2)),
+        seatLabel: `[${sessionInfo.roundLabel}] ${seatLabel}`,
+        viewTier: viewEval.tier,
+        memo: `이선좌 ${state.iseonjwaCount}회`
+      };
+
+      const isNewPB = saveLocalRecord(record);
+
+      let lapHtml = '';
+      if (state.mode === 'full') {
+        lapHtml = `
+          <div class="flex justify-between"><span class="text-gray-600">선택 회차</span><span class="font-bold text-gray-900">${sessionInfo.fullLabel}</span></div>
+          <div class="flex justify-between"><span class="text-gray-600">1. 예매버튼 반응속도</span><span class="font-mono-clock font-bold text-gray-900">${reactionSec.toFixed(2)}초 (${state.reactionMs}ms)</span></div>
+          <div class="flex justify-between"><span class="text-gray-600">2. 보안문자 입력 (오타 ${state.captchaTypos}회)</span><span class="font-mono-clock font-bold text-gray-900">${captchaSec.toFixed(2)}초</span></div>
+          <div class="flex justify-between"><span class="text-gray-600">3. 좌석 탐색 & 완료 (이선좌 ${state.iseonjwaCount}회)</span><span class="font-mono-clock font-bold text-gray-900">${seatDurationSec.toFixed(2)}초</span></div>
+        `;
+      } else {
+        lapHtml = `
+          <div class="flex justify-between"><span class="text-gray-600">선택 회차</span><span class="font-bold text-gray-900">${sessionInfo.fullLabel}</span></div>
+          <div class="flex justify-between"><span class="text-gray-600">포도알 선택 & 완료 시간</span><span class="font-mono-clock font-bold text-gray-900">${seatDurationSec.toFixed(2)}초</span></div>
+          <div class="flex justify-between"><span class="text-gray-600">이선좌 돌파 횟수</span><span class="font-bold text-[#FA2828]">${state.iseonjwaCount}회</span></div>
+        `;
+      }
+
+      await showResultModal({
+        tag: state.mode === 'full' ? "FULL COURSE SUCCESS" : state.mode === 'seatOnly' ? "GRAPE SNIPING PRACTICE" : "CANCELLATION TICKETING",
+        title: "🎉 좌석 선점 성공!",
+        metricLabel: "총 소요 시간",
+        metricValue: `${record.totalTime.toFixed(2)}초`,
+        subLabel: "확보 좌석 / 등급",
+        subValue: seatLabel,
+        tierText: viewEval.tier,
+        tierClass: viewEval.badgeClass,
+        isNewPB,
+        lapHtml,
+        record
+      });
+    }
+
+    async function showResultModal(cfg) {
+      document.getElementById('result-mode-tag').textContent = cfg.tag;
+      document.getElementById('result-title').textContent = cfg.title;
+      document.getElementById('result-metric-label').textContent = cfg.metricLabel;
+      document.getElementById('result-total-time').textContent = cfg.metricValue;
+      document.getElementById('result-sub-label').textContent = cfg.subLabel;
+      document.getElementById('result-seat-name').textContent = cfg.subValue;
+
+      const tierEl = document.getElementById('result-view-tier');
+      tierEl.textContent = cfg.tierText;
+      tierEl.className = `inline-block mx-auto mt-1 text-[11px] font-extrabold px-2 py-0.5 rounded ${cfg.tierClass}`;
+
+      document.getElementById('result-lap-details').innerHTML = cfg.lapHtml;
+
+      const pbBadge = document.getElementById('result-pb-badge');
+      if (cfg.isNewPB) pbBadge.classList.remove('hidden');
+      else pbBadge.classList.add('hidden');
+
+      const rankStatusEl = document.getElementById('result-ranking-status');
+      if (state.nickname.trim()) {
+        rankStatusEl.textContent = `🌐 '${state.nickname}' 닉네임으로 온라인 랭킹 등록 중...`;
+        const ok = await submitOnlineScore(cfg.record);
+        rankStatusEl.innerHTML = ok
+          ? `✅ <strong>${escapeHtml(state.nickname)}</strong>님의 기록이 로컬 및 온라인 랭킹에 등록되었습니다!`
+          : `💻 내 기기 로컬 저장 완료 (오프라인 상태)`;
+      } else {
+        rankStatusEl.innerHTML = `💻 내 기기에 로컬 저장 완료! <span class="text-[#FA2828] font-bold">상단에서 닉네임 저장</span> 시 온라인 랭킹에 참여할 수 있습니다.`;
+      }
+
+      document.getElementById('modal-result').classList.remove('hidden');
+    }
+
+    function getLocalRecords() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEYS.RECORDS)) || [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveLocalRecord(record) {
+      const history = getLocalRecords();
+      const sameCat = history.filter((r) => r.mode === record.mode && r.difficulty === record.difficulty);
+      const prevBest = sameCat.length > 0 ? Math.min(...sameCat.map((r) => r.totalTime)) : Infinity;
+      const isNewPB = record.totalTime < prevBest;
+
+      history.unshift(record);
+      localStorage.setItem(STORAGE_KEYS.RECORDS, JSON.stringify(history.slice(0, 120)));
+      return isNewPB;
+    }
+
+    function renderLeaderboardModal() {
+      const filterMode = document.getElementById('rank-filter-mode').value;
+      const filterDiff = document.getElementById('rank-filter-diff').value;
+      const unitDigits = filterMode === 'btnOnly' ? 3 : 2;
+
+      const onlineTbody = document.getElementById('tbody-online-rank');
+      const filteredOnline = onlineLeaderboardCache
+        .filter((item) => item.mode === filterMode && item.difficulty === filterDiff)
+        .sort((a, b) => a.totalTime - b.totalTime)
+        .slice(0, 20);
+
+      if (filteredOnline.length === 0) {
+        onlineTbody.innerHTML = `<tr><td colspan="4" class="py-8 text-center text-gray-400">아직 등록된 온라인 기록이 없습니다. 첫 1위에 도전해 보세요!</td></tr>`;
+      } else {
+        onlineTbody.innerHTML = filteredOnline.map((row, idx) => {
+          const rankNum = idx + 1;
+          const medal = rankNum === 1 ? '🥇' : rankNum === 2 ? '🥈' : rankNum === 3 ? '🥉' : rankNum;
+          const isMe = currentUser && row.uid === currentUser.uid;
+          return `
+            <tr class="${isMe ? 'bg-amber-50/80 font-bold' : ''}">
+              <td class="py-2.5 text-center font-extrabold">${medal}</td>
+              <td class="py-2.5 text-gray-900">${escapeHtml(row.nickname)} ${isMe ? '<span class="text-[10px] bg-amber-400 text-gray-950 px-1.5 py-0.2 rounded ml-1">나</span>' : ''}</td>
+              <td class="py-2.5 text-gray-600">${escapeHtml(row.seatLabel)}</td>
+              <td class="py-2.5 text-right font-mono-clock font-black text-[#FA2828]">${Number(row.totalTime).toFixed(unitDigits)}초</td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      const localTbody = document.getElementById('tbody-local-history');
+      const allLocal = getLocalRecords().filter((r) => r.mode === filterMode && r.difficulty === filterDiff);
+      const pbEl = document.getElementById('local-pb-display');
+
+      if (allLocal.length === 0) {
+        pbEl.textContent = '-';
+        localTbody.innerHTML = `<tr><td colspan="4" class="py-8 text-center text-gray-400">이 모드의 로컬 연습 기록이 없습니다.</td></tr>`;
+      } else {
+        const best = Math.min(...allLocal.map((r) => r.totalTime));
+        pbEl.textContent = `${best.toFixed(unitDigits)}초`;
+        localTbody.innerHTML = allLocal.map((r) => `
+          <tr>
+            <td class="py-2.5 text-gray-500">${r.timestamp}</td>
+            <td class="py-2.5 font-bold text-gray-800">${escapeHtml(r.seatLabel)}</td>
+            <td class="py-2.5 text-center text-gray-500">${escapeHtml(r.memo || '')}</td>
+            <td class="py-2.5 text-right font-mono-clock font-extrabold text-gray-900">${Number(r.totalTime).toFixed(unitDigits)}초</td>
+          </tr>
+        `).join('');
+      }
+    }
+
+    async function initFirebase() {
+      try {
+        const rawConfig = window.__firebase_config || window.firebaseConfig;
+        if (!rawConfig) {
+          console.info('Firebase 설정이 없어 로컬 저장소 모드로 동작합니다.');
+          return;
+        }
+        const config = typeof rawConfig === 'string' ? JSON.parse(rawConfig) : rawConfig;
+        const appModule = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js');
+        const authModule = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js');
+        const storeModule = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js');
+
+        const app = appModule.getApps().length ? appModule.getApp() : appModule.initializeApp(config);
+        const auth = authModule.getAuth(app);
+        await authModule.signInAnonymously(auth);
+        currentUser = auth.currentUser;
+
+        db = storeModule.getFirestore(app);
+        const q = storeModule.query(
+          storeModule.collection(db, 'fromis9_ticketing_scores'),
+          storeModule.orderBy('totalTime', 'asc'),
+          storeModule.limit(100)
+        );
+        storeModule.onSnapshot(
+          q,
+          (snapshot) => {
+            onlineLeaderboardCache = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+            if (!document.getElementById('modal-ranking').classList.contains('hidden')) {
+              renderLeaderboardModal();
+            }
+          },
+          (err) => {
+            // Firestore 규칙 미설정 또는 권한 부족 시 로컬 랭킹 폴백으로 조용히 전환
+            db = null;
+          }
+        );
+      } catch {
+        db = null;
+      }
+    }
+
+    async function submitOnlineScore(record) {
+      const cleanNick = state.nickname.trim();
+      if (!cleanNick) return false;
+
+      const entry = {
+        uid: currentUser ? currentUser.uid : 'local-guest',
+        nickname: cleanNick,
+        mode: record.mode,
+        difficulty: record.difficulty,
+        totalTime: Number(record.totalTime),
+        seatLabel: record.seatLabel,
+        viewTier: record.viewTier,
+        createdAt: Date.now()
+      };
+
+      if (db) {
+        try {
+          const storeModule = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js');
+          await storeModule.addDoc(storeModule.collection(db, 'fromis9_ticketing_scores'), entry);
+          return true;
+        } catch {
+          db = null;
+        }
+      }
+
+      onlineLeaderboardCache = [
+        ...onlineLeaderboardCache.filter((item) => !(item.nickname === cleanNick && item.mode === record.mode && item.difficulty === record.difficulty && item.totalTime <= entry.totalTime)),
+        entry
+      ];
+      return true;
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    function updateModeGuideBanner() {
+      const titleEl = document.getElementById('mode-guide-title');
+      const descEl = document.getElementById('mode-guide-desc');
+
+      if (state.mode === 'full') {
+        titleEl.textContent = "🔥 실전 풀코스 (매 분 정각 오픈 → 대기열 → 보안문자 → 좌석완료)";
+        descEl.innerHTML = `우측 달력에서 <strong>1/23(토) 18:00</strong> 또는 <strong>1/24(일) 16:00</strong>을 선택한 뒤, 실제 서버시간 매 분 <strong>00.000초</strong>에 <strong>[예매하기]</strong>를 누르세요!`;
+      } else if (state.mode === 'btnOnly') {
+        titleEl.textContent = "👆 ① 예매버튼 누르기 단독 훈련 (정각 칼클릭 반응속도)";
+        descEl.innerHTML = `실제 서버시간 매 분 <strong>00.000초</strong>에 버튼이 빨간색으로 바뀌는 순간 클릭하세요! 몇 밀리초(ms) 만에 반응했는지 정밀 측정합니다.`;
+      } else if (state.mode === 'captchaOnly') {
+        titleEl.textContent = "⌨️ ② 보안문자 누르기 단독 훈련 (6자리 5연속 타임어택)";
+        descEl.innerHTML = `티켓링크 안심예매 보안문자 5문제를 연속으로 입력하고 <strong>Enter</strong>로 통과하는 속도와 정확도를 집중 연습합니다.`;
+      } else if (state.mode === 'seatOnly') {
+        titleEl.textContent = "🍇 ③ 포도알 누르기 단독 훈련 (경희대 평화의전당 좌석 스나이핑)";
+        descEl.innerHTML = `보안문자 없이 즉시 좌석배치도로 입장해 경쟁 AI와 이선좌를 뚫고 포도알 클릭 후 <strong>[좌석선택완료]</strong>까지 연습합니다.`;
+      } else {
+        titleEl.textContent = "🔄 취켓팅 (새로고침 취소표 줍줍) 훈련";
+        descEl.innerHTML = `전석 매진 상태에서 우측 <strong>[새로고침]</strong>을 누르며 반짝 뜨는 취소표를 순발력 있게 낚아채세요!`;
+      }
+    }
+
+    function bindEvents() {
+      document.querySelectorAll('.mode-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.mode = btn.dataset.mode;
+          document.querySelectorAll('.mode-btn').forEach((b) => {
+            b.className = "mode-btn px-3 py-1.5 rounded-lg text-xs font-bold border transition bg-white text-gray-700 border-gray-300 hover:bg-gray-50";
+          });
+          btn.className = "mode-btn px-3 py-1.5 rounded-lg text-xs font-extrabold border transition bg-[#FA2828] text-white border-[#FA2828] shadow-xs";
+          updateModeGuideBanner();
+          exitBookingWindowToLobby();
+        });
+      });
+
+      document.querySelectorAll('.diff-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.difficulty = btn.dataset.diff;
+          document.querySelectorAll('.diff-btn').forEach((b) => {
+            b.className = "diff-btn px-2.5 py-1 rounded-md text-xs font-bold text-gray-600 transition";
+          });
+          btn.className = "diff-btn px-2.5 py-1 rounded-md text-xs font-bold bg-white text-gray-900 shadow-xs transition";
+        });
+      });
+
+      document.getElementById('btn-sound-toggle').addEventListener('click', (e) => {
+        state.soundEnabled = !state.soundEnabled;
+        e.currentTarget.textContent = state.soundEnabled ? '🔊' : '🔇';
+      });
+
+      const nickInput = document.getElementById('input-nickname');
+      nickInput.value = state.nickname;
+      document.getElementById('btn-save-nick').addEventListener('click', () => {
+        state.nickname = nickInput.value.trim();
+        localStorage.setItem(STORAGE_KEYS.NICKNAME, state.nickname);
+        playBeep(1046, "32n", -14);
+        const btn = document.getElementById('btn-save-nick');
+        btn.textContent = '완료!';
+        setTimeout(() => { btn.textContent = '저장'; }, 1000);
+      });
+
+      document.getElementById('btn-book-now').addEventListener('click', handleMainActionClick);
+
+      document.getElementById('btn-refresh-captcha').addEventListener('click', () => {
+        generateCaptcha();
+        document.getElementById('input-captcha').focus();
+      });
+      document.getElementById('btn-submit-captcha').addEventListener('click', verifyCaptcha);
+      document.getElementById('btn-cancel-captcha').addEventListener('click', () => {
+        document.getElementById('modal-captcha').classList.add('hidden');
+      });
+      document.getElementById('input-captcha').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          verifyCaptcha();
+        }
+      });
+
+      document.getElementById('btn-close-iseonjwa').addEventListener('click', () => {
+        document.getElementById('modal-iseonjwa').classList.add('hidden');
+      });
+      document.addEventListener('keydown', (e) => {
+        const iseonModal = document.getElementById('modal-iseonjwa');
+        if (!iseonModal.classList.contains('hidden') && (e.key === 'Enter' || e.key === ' ')) {
+          e.preventDefault();
+          iseonModal.classList.add('hidden');
+        }
+      });
+
+      document.getElementById('btn-back-minimap').addEventListener('click', backToMinimap);
+      document.getElementById('btn-abort-practice').addEventListener('click', exitBookingWindowToLobby);
+
+      document.getElementById('btn-refresh-seats').addEventListener('click', () => {
+        playBeep(987, "32n", -16);
+        if (state.mode === 'cancel' && Math.random() < 0.45) {
+          spawnCancellationSeat();
+        }
+        updateRemainingCounters();
+        if (state.activeSectionId) renderZoomedSeatGrid();
+        else renderMinimapSVG();
+      });
+
+      document.getElementById('btn-clear-selected').addEventListener('click', () => {
+        if (state.selectedSeat) {
+          state.selectedSeat.status = 'available';
+          state.selectedSeat = null;
+          updateSelectedSeatPanel();
+          updateRemainingCounters();
+          if (state.activeSectionId) renderZoomedSeatGrid();
+        }
+      });
+
+      document.getElementById('btn-complete-seat').addEventListener('click', completeSeatTicketingRun);
+
+      document.getElementById('btn-result-to-lobby').addEventListener('click', () => {
+        document.getElementById('modal-result').classList.add('hidden');
+        exitBookingWindowToLobby();
+      });
+
+      document.getElementById('btn-retry-immediate').addEventListener('click', () => {
+        document.getElementById('modal-result').classList.add('hidden');
+        if (state.mode === 'full' || state.mode === 'btnOnly') {
+          exitBookingWindowToLobby();
+        } else {
+          handleMainActionClick();
+        }
+      });
+
+      document.getElementById('btn-open-ranking').addEventListener('click', () => {
+        document.getElementById('rank-filter-mode').value = state.mode;
+        document.getElementById('rank-filter-diff').value = state.difficulty;
+        renderLeaderboardModal();
+        document.getElementById('modal-ranking').classList.remove('hidden');
+      });
+      document.getElementById('btn-close-ranking').addEventListener('click', () => {
+        document.getElementById('modal-ranking').classList.add('hidden');
+      });
+
+      document.getElementById('tab-online-rank').addEventListener('click', () => {
+        document.getElementById('tab-online-rank').className = "rank-tab px-4 py-2 text-xs font-extrabold rounded-t-lg bg-white border-t border-l border-r border-gray-200 text-[#FA2828]";
+        document.getElementById('tab-local-history').className = "rank-tab px-4 py-2 text-xs font-bold rounded-t-lg text-gray-500 hover:text-gray-800";
+        document.getElementById('panel-online-rank').classList.remove('hidden');
+        document.getElementById('panel-local-history').classList.add('hidden');
+      });
+
+      document.getElementById('tab-local-history').addEventListener('click', () => {
+        document.getElementById('tab-local-history').className = "rank-tab px-4 py-2 text-xs font-extrabold rounded-t-lg bg-white border-t border-l border-r border-gray-200 text-[#FA2828]";
+        document.getElementById('tab-online-rank').className = "rank-tab px-4 py-2 text-xs font-bold rounded-t-lg text-gray-500 hover:text-gray-800";
+        document.getElementById('panel-local-history').classList.remove('hidden');
+        document.getElementById('panel-online-rank').classList.add('hidden');
+      });
+
+      document.getElementById('rank-filter-mode').addEventListener('change', renderLeaderboardModal);
+      document.getElementById('rank-filter-diff').addEventListener('change', renderLeaderboardModal);
+
+      document.getElementById('btn-clear-local').addEventListener('click', () => {
+        localStorage.removeItem(STORAGE_KEYS.RECORDS);
+        renderLeaderboardModal();
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      renderCalendarAndSessions();
+      updateModeGuideBanner();
+      bindEvents();
+      initFirebase();
+      requestAnimationFrame(updateClockLoop);
+    });
+  </script>
+</body>
+</html>
